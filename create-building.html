@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Building</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/shared.css">
+
+    <style>
+        .type-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+        .type-btn {
+            padding: 14px 6px;
+            border-radius: 14px;
+            border: 1px solid var(--color-border);
+            background: #fff;
+            cursor: pointer;
+            text-align: center;
+        }
+        .type-btn i { font-size: 20px; color: var(--color-primary); display: block; margin-bottom: 6px; }
+        .type-btn span { font-size: 12px; font-weight: 700; }
+        .type-btn.selected { border-color: var(--color-primary); background: var(--color-primary-light); }
+        .hint { font-size: 11px; color: var(--color-text-muted); margin-top: -6px; margin-bottom: 14px; }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <div class="header">
+            <a href="index.html" class="back-btn"><i class="fa-solid fa-arrow-left"></i></a>
+            <h2>Create Building</h2>
+        </div>
+
+        <div class="card" style="padding:18px;">
+            <div class="form-group">
+                <label>Building Name</label>
+                <input type="text" id="nameInput" placeholder="e.g. Palm Grove Society">
+            </div>
+
+            <div class="form-group">
+                <label>Type</label>
+                <div class="type-grid" id="typeGrid">
+                    <button type="button" class="type-btn selected" data-type="residential"><i class="fa-solid fa-house"></i><span>Residential</span></button>
+                    <button type="button" class="type-btn" data-type="commercial"><i class="fa-solid fa-building"></i><span>Commercial</span></button>
+                    <button type="button" class="type-btn" data-type="mixed"><i class="fa-solid fa-city"></i><span>Mixed</span></button>
+                </div>
+            </div>
+            <p class="hint">Residential buildings default new units to "Flat"; commercial buildings default to "Office"/"Shop"; mixed lets you pick per unit. You can add blocks and units on the next screen.</p>
+
+            <div class="form-group">
+                <label>Address (optional)</label>
+                <input type="text" id="addressInput" placeholder="Street, city">
+            </div>
+
+            <button class="btn btn-primary" id="createBtn">Create Building</button>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { requireSession, setActiveBuilding } from "./js/auth.js";
+        import { showToast } from "./js/utils.js";
+
+        let selectedType = "residential";
+
+        document.getElementById("typeGrid").addEventListener("click", (e) => {
+            const btn = e.target.closest(".type-btn");
+            if (!btn) return;
+            selectedType = btn.dataset.type;
+            document.querySelectorAll(".type-btn").forEach((b) => b.classList.toggle("selected", b === btn));
+        });
+
+        document.getElementById("createBtn").addEventListener("click", async () => {
+            const name = document.getElementById("nameInput").value.trim();
+            if (!name) { showToast("Enter a building name.", "error"); return; }
+            const btn = document.getElementById("createBtn");
+            btn.disabled = true;
+
+            const { data, error } = await supabase.from("buildings").insert({
+                name,
+                type: selectedType,
+                address: document.getElementById("addressInput").value.trim() || null
+            }).select("id, join_code").single();
+
+            if (error) {
+                // Only a super admin can create a building (buildings_insert_super_admin
+                // RLS policy) — a non-super-admin ending up on this page at all would
+                // fail here, which is the correct outcome, just surfaced as a toast
+                // rather than a page-load gate.
+                showToast(error.message || "Could not create building.", "error");
+                btn.disabled = false;
+                return;
+            }
+
+            showToast(`Building created. Invite code: ${data.join_code}`, "success");
+            setActiveBuilding(data.id, "admin");
+            window.location.href = "wings.html";
+        });
+
+        async function init() {
+            const session = await requireSession();
+            if (!session) return;
+        }
+
+        init();
+    </script>
+</body>
+</html>

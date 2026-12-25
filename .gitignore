@@ -1,0 +1,8 @@
+.env
+.env.local
+node_modules/
+.vercel/
+android/app/google-services.json
+www/
+*.log
+.DS_Store

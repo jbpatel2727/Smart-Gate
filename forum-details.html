@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Forum Post Details</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/shared.css">
+
+    <style>
+        .post-card-large { padding: 16px; margin-bottom: 16px; }
+        .post-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+        .author-info { display: flex; align-items: center; gap: 10px; }
+        .author-details h4 { font-size: 14px; font-weight: 700; }
+        .author-details p { font-size: 11px; color: var(--color-text-muted); }
+        .post-title { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+        .post-text { font-size: 13px; color: #475569; line-height: 1.6; }
+        .post-footer { display: flex; justify-content: space-between; border-top: 1px solid #f1f5f9; padding-top: 12px; margin-top: 12px; }
+        .post-action-btn { background: none; border: none; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--color-text-muted); cursor: pointer; }
+        .post-action-btn.liked { color: #ef4444; }
+        .comment-card { padding: 12px; margin-bottom: 10px; }
+        .comment-header { display: flex; justify-content: space-between; margin-bottom: 6px; }
+        .comment-author { font-size: 12px; font-weight: 700; }
+        .comment-time { font-size: 10px; color: #94a3b8; }
+        .comment-text { font-size: 12px; color: #475569; }
+        .comment-input-container { display: flex; gap: 8px; margin-top: 10px; }
+        .comment-input-container input { flex: 1; border: 1px solid var(--color-border); border-radius: 20px; padding: 10px 14px; font-size: 13px; outline: none; }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <div class="header">
+            <a href="forum.html" class="back-btn"><i class="fa-solid fa-arrow-left"></i></a>
+            <h2>Post Details</h2>
+        </div>
+
+        <div class="card post-card-large" id="postDetailCard"></div>
+
+        <h3 class="section-title" id="commentCountTitle">Comments (0)</h3>
+        <div id="commentsListContainer"></div>
+
+        <form class="comment-input-container" id="commentForm">
+            <input type="text" id="commentInputBox" placeholder="Write a comment..." required>
+            <button type="submit" class="btn btn-primary" style="width:auto;padding:0 16px;"><i class="fa-solid fa-paper-plane"></i></button>
+        </form>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { requireActiveBuilding } from "./js/auth.js";
+        import { escapeHtml, initialsAvatarHtml, showToast, formatIST } from "./js/utils.js";
+
+        const postId = new URLSearchParams(window.location.search).get("id");
+        let myId = null;
+        let post = null;
+
+        async function loadPost() {
+            const { data, error } = await supabase.from("forum_posts").select("*").eq("id", postId).maybeSingle();
+            if (error || !data) { showToast("Post not found.", "error"); return; }
+            post = data;
+            if (post.author_id) {
+                const { data: names } = await supabase.rpc("get_profile_names", { p_profile_ids: [post.author_id] });
+                post.profiles = { full_name: names?.[0]?.full_name };
+            }
+            await renderPost();
+        }
+
+        async function renderPost() {
+            const { data: likes } = await supabase.from("forum_likes").select("profile_id").eq("post_id", postId);
+            const liked = (likes ?? []).some((l) => l.profile_id === myId);
+
+            document.getElementById("postDetailCard").innerHTML = `
+                <div class="post-header">
+                    <div class="author-info">
+                        ${initialsAvatarHtml(post.profiles?.full_name, 44)}
+                        <div class="author-details"><h4>${escapeHtml(post.profiles?.full_name || "Member")}</h4><p>${escapeHtml(post.category)} &middot; ${formatIST(post.created_at)}</p></div>
+                    </div>
+                </div>
+                <div class="post-title">${escapeHtml(post.title)}</div>
+                <p class="post-text">${escapeHtml(post.body)}</p>
+                <div class="post-footer">
+                    <button class="post-action-btn ${liked ? "liked" : ""}" id="likeBtn">
+                        <i class="${liked ? "fa-solid" : "fa-regular"} fa-heart"></i> <span id="likeCount">${(likes ?? []).length}</span> Likes
+                    </button>
+                </div>
+            `;
+            document.getElementById("likeBtn").addEventListener("click", async () => {
+                if (liked) await supabase.from("forum_likes").delete().eq("post_id", postId).eq("profile_id", myId);
+                else await supabase.from("forum_likes").insert({ post_id: postId, profile_id: myId });
+                renderPost();
+            });
+        }
+
+        async function loadComments() {
+            const { data, error } = await supabase
+                .from("forum_comments")
+                .select("*")
+                .eq("post_id", postId)
+                .order("created_at", { ascending: true });
+
+            const container = document.getElementById("commentsListContainer");
+            if (error) { container.innerHTML = `<p class="state-box error">Could not load comments.</p>`; return; }
+
+            const authorIds = [...new Set(data.map((c) => c.author_id).filter(Boolean))];
+            const { data: names } = authorIds.length
+                ? await supabase.rpc("get_profile_names", { p_profile_ids: authorIds })
+                : { data: [] };
+            const nameById = new Map((names ?? []).map((n) => [n.id, n.full_name]));
+            data.forEach((c) => { c.profiles = { full_name: nameById.get(c.author_id) }; });
+
+            document.getElementById("commentCountTitle").textContent = `Comments (${data.length})`;
+            if (data.length === 0) {
+                container.innerHTML = `<p class="state-box">No comments yet. Be the first!</p>`;
+                return;
+            }
+            container.innerHTML = data.map((c) => `
+                <div class="card comment-card">
+                    <div class="comment-header">
+                        <span class="comment-author">${escapeHtml(c.profiles?.full_name || "Member")}</span>
+                        <span class="comment-time">${formatIST(c.created_at)}</span>
+                    </div>
+                    <p class="comment-text">${escapeHtml(c.body)}</p>
+                </div>
+            `).join("");
+        }
+
+        document.getElementById("commentForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const input = document.getElementById("commentInputBox");
+            const text = input.value.trim();
+            if (!text) return;
+            const { error } = await supabase.from("forum_comments").insert({ post_id: postId, author_id: myId, body: text });
+            if (error) { showToast(error.message, "error"); return; }
+            input.value = "";
+            loadComments();
+        });
+
+        async function init() {
+            const ctx = await requireActiveBuilding();
+            if (!ctx) return;
+            const { data: { user } } = await supabase.auth.getUser();
+            myId = user.id;
+            await loadPost();
+            await loadComments();
+        }
+
+        init();
+    </script>
+</body>
+</html>

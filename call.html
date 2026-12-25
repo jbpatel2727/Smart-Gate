@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Call</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/shared.css">
+
+    <style>
+        html, body { height: 100%; }
+        body { background: #0f172a; }
+        .app-shell { background: #0f172a; color: #fff; display: flex; flex-direction: column; min-height: 100vh; padding: 0; }
+        [data-state] { display: none; flex: 1; flex-direction: column; }
+        [data-state].active { display: flex; }
+
+        .call-center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; text-align: center; }
+        .call-avatar { margin-bottom: 20px; }
+        .call-name { font-size: 20px; font-weight: 700; }
+        .call-status { font-size: 13px; color: #94a3b8; margin-top: 8px; }
+
+        .call-actions { display: flex; gap: 20px; justify-content: center; padding: 30px; }
+        .round-btn { width: 60px; height: 60px; border-radius: 50%; border: none; font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .round-btn.accept { background: #16a34a; color: #fff; }
+        .round-btn.decline, .round-btn.hangup { background: #dc2626; color: #fff; }
+        .round-btn.secondary { background: #334155; color: #fff; }
+        .round-btn.secondary.active-toggle { background: #ff7e00; }
+
+        .video-stage { flex: 1; position: relative; background: #000; }
+        .remote-slot video { width: 100%; height: 100%; object-fit: cover; }
+        .local-slot { position: absolute; bottom: 16px; right: 16px; width: 90px; height: 120px; border-radius: 12px; overflow: hidden; border: 2px solid #334155; }
+        .local-slot video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+
+        .control-bar { display: flex; gap: 16px; justify-content: center; padding: 20px; background: rgba(15,23,42,0.9); }
+
+        .fallback-list { margin-top: 20px; display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 280px; }
+        .fallback-list a { background: #334155; color: #fff; }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+
+        <!-- Incoming call (callee, before accepting) -->
+        <div data-state="incoming">
+            <div class="call-center">
+                <div class="call-avatar" id="incomingAvatar"></div>
+                <div class="call-name" id="incomingName">Calling...</div>
+                <div class="call-status" id="incomingType">Incoming voice call</div>
+            </div>
+            <div class="call-actions">
+                <button class="round-btn decline" id="declineBtn"><i class="fa-solid fa-phone-slash"></i></button>
+                <button class="round-btn accept" id="acceptBtn"><i class="fa-solid fa-phone"></i></button>
+            </div>
+        </div>
+
+        <!-- Ringing (caller, waiting for answer) -->
+        <div data-state="ringing">
+            <div class="call-center">
+                <div class="call-avatar" id="ringingAvatar"></div>
+                <div class="call-name" id="ringingName">Calling...</div>
+                <div class="call-status" id="ringingStatus">Ringing...</div>
+                <div class="fallback-list" id="fallbackList" style="display:none;"></div>
+            </div>
+            <div class="call-actions">
+                <button class="round-btn hangup" id="cancelRingBtn"><i class="fa-solid fa-phone-slash"></i></button>
+            </div>
+        </div>
+
+        <!-- Connected (both) -->
+        <div data-state="connected">
+            <div class="video-stage">
+                <div class="remote-slot" id="remoteSlot"></div>
+                <div class="local-slot" id="localSlot" style="display:none;"></div>
+            </div>
+            <div style="text-align:center;padding:8px;font-size:12px;color:#94a3b8;" id="connectedTimer">00:00</div>
+            <div class="control-bar">
+                <button class="round-btn secondary active-toggle" id="muteBtn"><i class="fa-solid fa-microphone"></i></button>
+                <button class="round-btn secondary active-toggle" id="camBtn" style="display:none;"><i class="fa-solid fa-video"></i></button>
+                <button class="round-btn hangup" id="hangupBtn"><i class="fa-solid fa-phone-slash"></i></button>
+            </div>
+        </div>
+
+        <!-- Ended -->
+        <div data-state="ended">
+            <div class="call-center">
+                <i class="fa-solid fa-circle-check" style="font-size:40px;color:#16a34a;"></i>
+                <h3 style="margin-top:14px;" id="endedTitle">Call ended</h3>
+                <p class="call-status" id="endedMeta"></p>
+                <a href="#" id="doneBtn" class="btn btn-primary" style="margin-top:20px;width:auto;padding:10px 24px;">Done</a>
+            </div>
+        </div>
+
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { requireActiveBuilding, getActiveRole } from "./js/auth.js";
+        import { escapeHtml, telLink, initialsAvatarHtml, showToast, startRingtone, stopRingtone } from "./js/utils.js";
+
+        const params = new URLSearchParams(window.location.search);
+        const callId = params.get("call");
+        const role = params.get("role");
+        const isGate = params.get("gate") === "1";
+        const gateGuardIds = (params.get("guards") || "").split(",").filter(Boolean);
+        const gateTryIndex = parseInt(params.get("tryIndex") || "0", 10);
+
+        let buildingId = null;
+        let myId = null;
+        let call = null;
+        let otherProfile = null;
+        let room = null;
+        let ringTimeout = null;
+        let timerInterval = null;
+        let micOn = true;
+        let camOn = false;
+
+        function showState(name) {
+            document.querySelectorAll("[data-state]").forEach((el) => el.classList.toggle("active", el.dataset.state === name));
+        }
+
+        function doneHref() {
+            return getActiveRole() === "guard" ? "guard.html" : "society.html";
+        }
+        document.getElementById("doneBtn").addEventListener("click", (e) => { e.preventDefault(); window.location.href = doneHref(); });
+
+        async function loadOtherProfile(profileId) {
+            const { data } = await supabase.rpc("get_profile_contact", { p_profile_id: profileId, p_building_id: buildingId });
+            return data?.[0] || null;
+        }
+
+        async function endCall(status, { declined = false } = {}) {
+            stopRingtone();
+            clearTimeout(ringTimeout);
+            clearInterval(timerInterval);
+            if (room) { try { room.disconnect(); } catch {} room = null; }
+
+            const endedAt = new Date().toISOString();
+            const duration = call?.answered_at ? Math.round((Date.now() - new Date(call.answered_at).getTime()) / 1000) : null;
+            await supabase.from("calls").update({ status, ended_at: endedAt, duration_seconds: duration }).eq("id", callId);
+
+            document.getElementById("endedTitle").textContent =
+                status === "declined" ? "Call declined" : status === "missed" ? "No answer" : "Call ended";
+            document.getElementById("endedMeta").textContent = duration ? `Duration: ${Math.floor(duration / 60)}m ${duration % 60}s` : "";
+            showState("ended");
+        }
+
+        async function connectRoom() {
+            const { data: tokenRes, error } = await supabase.functions.invoke("livekit-token", { body: { call_id: callId } });
+            if (error) { showToast("Could not start the call.", "error"); showState("ended"); return; }
+            if (tokenRes.error) { showToast(tokenRes.error, "error"); showState("ended"); return; }
+
+            const { Room, RoomEvent, Track } = await import("https://esm.sh/livekit-client@2");
+            room = new Room();
+
+            room.on(RoomEvent.TrackSubscribed, (track) => {
+                const el = track.attach();
+                if (track.kind === Track.Kind.Video) {
+                    el.autoplay = true;
+                    document.getElementById("remoteSlot").innerHTML = "";
+                    document.getElementById("remoteSlot").appendChild(el);
+                } else {
+                    el.autoplay = true;
+                    el.style.display = "none";
+                    document.body.appendChild(el);
+                }
+            });
+            room.on(RoomEvent.Disconnected, () => endCall("ended"));
+
+            await room.connect(tokenRes.url, tokenRes.token);
+            await room.localParticipant.setMicrophoneEnabled(true);
+
+            if (call.call_type === "video") {
+                camOn = true;
+                document.getElementById("camBtn").style.display = "flex";
+                document.getElementById("localSlot").style.display = "block";
+                await room.localParticipant.setCameraEnabled(true);
+                const pub = [...room.localParticipant.videoTrackPublications.values()][0];
+                if (pub?.track) {
+                    const el = pub.track.attach();
+                    el.autoplay = true;
+                    el.muted = true;
+                    document.getElementById("localSlot").innerHTML = "";
+                    document.getElementById("localSlot").appendChild(el);
+                }
+            }
+
+            showState("connected");
+            const startedAt = Date.now();
+            timerInterval = setInterval(() => {
+                const s = Math.floor((Date.now() - startedAt) / 1000);
+                document.getElementById("connectedTimer").textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+            }, 1000);
+        }
+
+        document.getElementById("muteBtn").addEventListener("click", async () => {
+            micOn = !micOn;
+            await room.localParticipant.setMicrophoneEnabled(micOn);
+            document.getElementById("muteBtn").classList.toggle("active-toggle", micOn);
+        });
+        document.getElementById("camBtn").addEventListener("click", async () => {
+            camOn = !camOn;
+            await room.localParticipant.setCameraEnabled(camOn);
+            document.getElementById("camBtn").classList.toggle("active-toggle", camOn);
+        });
+        document.getElementById("hangupBtn").addEventListener("click", () => endCall("ended"));
+
+        // ---------- Callee flow ----------
+        async function initCallee() {
+            showState("incoming");
+            startRingtone();
+            document.getElementById("incomingAvatar").innerHTML = initialsAvatarHtml(otherProfile?.full_name, 80);
+            document.getElementById("incomingName").textContent = otherProfile?.full_name || "Unknown caller";
+            document.getElementById("incomingType").textContent = call.call_type === "video" ? "Incoming video call" : "Incoming voice call";
+
+            document.getElementById("acceptBtn").addEventListener("click", async () => {
+                stopRingtone();
+                await supabase.from("calls").update({ status: "answered", answered_at: new Date().toISOString() }).eq("id", callId);
+                call.answered_at = new Date().toISOString();
+                await connectRoom();
+            });
+            document.getElementById("declineBtn").addEventListener("click", () => endCall("declined"));
+
+            supabase
+                .channel(`call-callee-${callId}`)
+                .on("postgres_changes", { event: "UPDATE", schema: "public", table: "calls", filter: `id=eq.${callId}` }, (payload) => {
+                    if (["ended", "missed"].includes(payload.new.status)) { stopRingtone(); endCall(payload.new.status); }
+                })
+                .subscribe();
+        }
+
+        // ---------- Caller flow ----------
+        async function initCaller() {
+            showState("ringing");
+            document.getElementById("ringingAvatar").innerHTML = initialsAvatarHtml(otherProfile?.full_name, 80);
+            document.getElementById("ringingName").textContent = otherProfile?.full_name || "Calling...";
+            document.getElementById("ringingStatus").textContent = "Ringing...";
+
+            document.getElementById("cancelRingBtn").addEventListener("click", () => endCall("ended"));
+
+            const channel = supabase
+                .channel(`call-caller-${callId}`)
+                .on("postgres_changes", { event: "UPDATE", schema: "public", table: "calls", filter: `id=eq.${callId}` }, async (payload) => {
+                    call = payload.new;
+                    if (payload.new.status === "answered") {
+                        clearTimeout(ringTimeout);
+                        await connectRoom();
+                    } else if (payload.new.status === "declined") {
+                        clearTimeout(ringTimeout);
+                        endCall("declined");
+                    }
+                })
+                .subscribe();
+
+            ringTimeout = setTimeout(async () => {
+                await supabase.from("calls").update({ status: "missed", ended_at: new Date().toISOString() }).eq("id", callId);
+                showNoAnswer();
+            }, 20000);
+        }
+
+        function showNoAnswer() {
+            document.getElementById("ringingStatus").textContent = "No answer";
+            const nextIndex = gateTryIndex + 1;
+            const fallback = document.getElementById("fallbackList");
+            fallback.style.display = "flex";
+
+            if (isGate && nextIndex < gateGuardIds.length) {
+                fallback.innerHTML = `<button class="btn btn-primary" id="tryNextBtn">Try next guard</button>`;
+                document.getElementById("tryNextBtn").addEventListener("click", async () => {
+                    const { startCall } = await import("./js/messaging.js");
+                    const newCallId = await startCall(supabase, buildingId, gateGuardIds[nextIndex], "voice");
+                    window.location.href = `call?call=${newCallId}&role=caller&gate=1&guards=${gateGuardIds.join(",")}&tryIndex=${nextIndex}`;
+                });
+            } else if (otherProfile?.phone) {
+                fallback.innerHTML = `<a class="btn" href="${telLink(otherProfile.phone)}"><i class="fa-solid fa-phone"></i> Call via phone instead</a>`;
+            }
+        }
+
+        async function init() {
+            if (!callId) { window.location.href = doneHref(); return; }
+            const ctx = await requireActiveBuilding();
+            if (!ctx) return;
+            buildingId = ctx.buildingId;
+
+            const { data: { user } } = await supabase.auth.getUser();
+            myId = user.id;
+
+            const { data: callRow, error } = await supabase.from("calls").select("*").eq("id", callId).maybeSingle();
+            if (error || !callRow) { showToast("Call not found.", "error"); window.location.href = doneHref(); return; }
+            call = callRow;
+
+            const otherId = call.caller_id === myId ? call.callee_id : call.caller_id;
+            otherProfile = await loadOtherProfile(otherId);
+
+            if (role === "callee") await initCallee();
+            else await initCaller();
+        }
+
+        init();
+    </script>
+</body>
+</html>

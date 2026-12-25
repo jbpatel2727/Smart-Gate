@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>New Visitor Entry</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/shared.css">
+
+    <style>
+        [data-step] { display: none; }
+        [data-step].active { display: block; }
+
+        .type-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 14px; }
+        .type-btn {
+            padding: 20px 10px;
+            border-radius: 16px;
+            border: 1px solid var(--color-border);
+            background: #fff;
+            cursor: pointer;
+            text-align: center;
+        }
+        .type-btn i { font-size: 26px; color: var(--color-primary); display: block; margin-bottom: 8px; }
+        .type-btn span { font-size: 13px; font-weight: 700; }
+        .type-btn.selected { border-color: var(--color-primary); background: var(--color-primary-light); }
+
+        .code-link-btn { background: none; border: none; color: var(--color-primary); font-size: 13px; font-weight: 600; text-decoration: underline; cursor: pointer; }
+
+        .company-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+        .company-btn {
+            padding: 12px 4px;
+            border-radius: 12px;
+            border: 1px solid var(--color-border);
+            background: #fff;
+            cursor: pointer;
+            text-align: center;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        .company-btn i { display: block; font-size: 18px; color: var(--color-primary); margin-bottom: 4px; }
+        .company-btn.selected { border-color: var(--color-primary); background: var(--color-primary-light); }
+
+        .warning-banner {
+            background: var(--color-danger-bg);
+            border: 1px solid var(--color-danger-border);
+            color: var(--color-danger);
+            padding: 12px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 14px;
+        }
+        .info-banner {
+            background: var(--color-success-bg);
+            border: 1px solid var(--color-success-border);
+            color: var(--color-success);
+            padding: 12px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 14px;
+        }
+
+        .camera-box { position: relative; border-radius: 16px; overflow: hidden; background: #000; margin-bottom: 14px; aspect-ratio: 3/4; }
+        .camera-box video, .camera-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .capture-btn {
+            position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%);
+            width: 64px; height: 64px; border-radius: 50%;
+            background: #fff; border: 4px solid var(--color-primary);
+            cursor: pointer;
+        }
+
+        .waiting-box { text-align: center; padding: 20px 0; }
+        .waiting-photo { width: 110px; height: 140px; object-fit: cover; border-radius: 14px; margin: 0 auto 14px auto; display: block; border: 3px solid var(--color-border); }
+        .pulse-dot {
+            width: 14px; height: 14px; border-radius: 50%; background: var(--color-primary);
+            margin: 0 auto 10px auto;
+            animation: pulse 1.2s infinite ease-in-out;
+        }
+        @keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(1.4); } }
+
+        .result-icon { width: 72px; height: 72px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 32px; margin: 0 auto 14px auto; }
+        .result-icon.approved { background: var(--color-success-bg); color: var(--color-success); }
+        .result-icon.rejected { background: var(--color-danger-bg); color: var(--color-danger); }
+        .result-icon.leave_at_gate { background: var(--color-info-bg); color: var(--color-info); }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <div class="header">
+            <a href="guard.html" class="back-btn" id="backBtn"><i class="fa-solid fa-arrow-left"></i></a>
+            <h2 data-i18n="new_visitor_entry_title">New Visitor Entry</h2>
+        </div>
+
+        <!-- STEP: type -->
+        <div data-step="type" class="active">
+            <div class="type-grid" id="typeGrid"></div>
+            <button class="code-link-btn" id="showCodeEntryBtn" data-i18n="have_code">Have a pre-approval code instead?</button>
+            <div class="form-group" id="codeEntryGroup" style="display:none;margin-top:10px;">
+                <label>6-digit code</label>
+                <input type="text" id="codeInput" maxlength="6" placeholder="e.g. 482913">
+                <button class="btn btn-primary" id="verifyCodeBtn" data-i18n="verify_code" style="margin-top:8px;">Verify Code</button>
+            </div>
+        </div>
+
+        <!-- STEP: details -->
+        <div data-step="details">
+            <div class="company-grid" id="companyGrid" style="display:none;"></div>
+
+            <div id="blockedWarning" class="warning-banner" style="display:none;"></div>
+            <div id="dailyHelpWarning" class="warning-banner" style="display:none;"></div>
+            <div id="repeatVisitorInfo" class="info-banner" style="display:none;"></div>
+
+            <div class="form-group">
+                <label data-i18n="mobile_number">Mobile Number</label>
+                <input type="tel" id="phoneInput" maxlength="10" inputmode="numeric" data-i18n-placeholder="phone_placeholder" placeholder="10-digit mobile number">
+            </div>
+            <div class="form-group">
+                <label data-i18n="visitor_name">Visitor Name</label>
+                <input type="text" id="nameInput" required placeholder="Full name">
+            </div>
+            <div class="form-group">
+                <label data-i18n="unit_to_visit">Unit to Visit</label>
+                <input type="text" id="unitSearch" placeholder="Search block or unit number" style="margin-bottom:6px;">
+                <select id="unitSelect" required></select>
+            </div>
+            <div class="form-group" id="orderIdGroup" style="display:none;">
+                <label>Order ID (last 4 digits)</label>
+                <input type="text" id="orderIdInput" maxlength="4">
+            </div>
+            <div class="form-group">
+                <label data-i18n="purpose">Purpose</label>
+                <input type="text" id="purposeInput" placeholder="Optional">
+            </div>
+            <div style="display:flex;gap:10px;">
+                <div class="form-group" style="flex:1;">
+                    <label data-i18n="no_of_people">No. of People</label>
+                    <input type="number" id="peopleInput" value="1" min="1">
+                </div>
+                <div class="form-group" style="flex:1;">
+                    <label data-i18n="vehicle_no">Vehicle No.</label>
+                    <input type="text" id="vehicleInput" placeholder="Optional">
+                </div>
+            </div>
+            <div style="display:flex;gap:10px;">
+                <div class="form-group" style="flex:1;">
+                    <label>ID Type (optional)</label>
+                    <select id="idTypeInput">
+                        <option value="">None</option>
+                        <option value="Aadhaar">Aadhaar</option>
+                        <option value="PAN">PAN</option>
+                        <option value="Driving Licence">Driving Licence</option>
+                        <option value="Voter ID">Voter ID</option>
+                        <option value="Other">Other</option>
+                    </select>
+                </div>
+                <div class="form-group" style="flex:1;">
+                    <label>ID Last 4 digits</label>
+                    <input type="text" id="idLast4Input" maxlength="4">
+                </div>
+            </div>
+            <button class="btn btn-primary" id="toPhotoBtn" data-i18n="next_take_photo">Next: Take Photo</button>
+        </div>
+
+        <!-- STEP: photo -->
+        <div data-step="photo">
+            <div class="camera-box" id="cameraBox">
+                <video id="cameraVideo" autoplay playsinline muted></video>
+                <button class="capture-btn" id="captureBtn" title="Capture"></button>
+            </div>
+            <input type="file" id="fileFallback" accept="image/*" capture="environment" style="display:none;">
+            <button class="btn btn-reject" id="fileFallbackBtn" style="margin-bottom:10px;">Camera not working? Use phone camera app</button>
+            <button class="btn btn-primary" id="submitEntryBtn" disabled data-i18n="send_request">Send Request</button>
+        </div>
+
+        <!-- STEP: waiting -->
+        <div data-step="waiting">
+            <div class="waiting-box">
+                <img id="waitingPhoto" class="waiting-photo" alt="Visitor">
+                <div class="pulse-dot" id="pulseDot"></div>
+                <h3 id="waitingTitle" data-i18n="waiting_for_approval" style="font-size:16px;font-weight:700;">Waiting for approval...</h3>
+                <p id="waitingMeta" style="font-size:12px;color:var(--color-text-muted);margin-top:4px;"></p>
+                <div id="escalationButtons" style="display:none;margin-top:16px;display:flex;flex-direction:column;gap:10px;">
+                    <a class="btn btn-approve" id="callResidentBtn" href="#"><i class="fa-solid fa-phone"></i> <span data-i18n="call_resident">Call Resident</span></a>
+                    <a class="btn btn-reject" id="callCommitteeBtn" href="#"><i class="fa-solid fa-phone"></i> <span data-i18n="call_committee">Call Committee</span></a>
+                    <button class="btn" id="recordPhoneApprovalBtn" type="button" style="background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;"><i class="fa-solid fa-phone-volume"></i> <span data-i18n="record_phone_approval">Record decision from the call</span></button>
+                    <div id="phoneApprovalForm" style="display:none;text-align:left;background:#f8fafc;border-radius:12px;padding:12px;">
+                        <label style="font-size:12px;font-weight:600;color:var(--color-text-muted);" data-i18n="approver_name_label">Resident's name (must be an approved member of this unit)</label>
+                        <input type="text" id="phoneApproverName" placeholder="e.g. Rakesh Shah" style="width:100%;margin-top:4px;margin-bottom:10px;padding:8px;border:1px solid #d1d5db;border-radius:8px;">
+                        <div style="display:flex;gap:8px;">
+                            <button class="btn btn-approve" id="phoneApproveBtn" type="button" style="flex:1;" data-i18n="approve">Approve</button>
+                            <button class="btn btn-reject" id="phoneRejectBtn" type="button" style="flex:1;" data-i18n="reject">Reject</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- STEP: result -->
+        <div data-step="result">
+            <div class="waiting-box">
+                <img id="resultPhoto" class="waiting-photo" alt="Visitor">
+                <div class="result-icon" id="resultIcon"><i class="fa-solid fa-check"></i></div>
+                <h3 id="resultTitle" style="font-size:16px;font-weight:700;"></h3>
+                <p id="resultMeta" style="font-size:12px;color:var(--color-text-muted);margin-top:4px;"></p>
+                <button class="btn btn-guard-xl btn-approve" id="allowEntryBtn" style="margin-top:20px;display:none;"><i class="fa-solid fa-door-open"></i> <span data-i18n="allow_entry">ALLOW ENTRY</span></button>
+                <button class="btn btn-primary" id="newEntryBtn" data-i18n="start_new_entry" style="margin-top:12px;">Start New Entry</button>
+            </div>
+        </div>
+
+        <!-- STEP: offline — no connection, entry queued on the phone -->
+        <div data-step="offline">
+            <div class="waiting-box">
+                <div class="result-icon" style="background:#fff7ed;color:#c2410c;"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+                <h3 data-i18n="offline_saved_title" style="font-size:16px;font-weight:700;">Saved on this phone — no connection</h3>
+                <p data-i18n="offline_saved_body" style="font-size:12px;color:var(--color-text-muted);margin-top:4px;">It will upload automatically once you're back online. Call the resident now to get approval — the app can't ring them until this syncs.</p>
+                <a class="btn btn-approve" id="offlineCallResidentBtn" href="#" style="margin-top:16px;"><i class="fa-solid fa-phone"></i> <span data-i18n="call_resident">Call Resident</span></a>
+                <button class="btn btn-primary" id="offlineNewEntryBtn" data-i18n="start_new_entry" style="margin-top:10px;">Start New Entry</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { requireActiveBuilding } from "./js/auth.js";
+        import { escapeHtml, normalizeIndianPhone, toE164, telLink, showToast, formatIST, dbErrorMessage } from "./js/utils.js";
+        import { startCamera, stopCamera, captureFrame } from "./js/camera.js";
+        import { notify } from "./js/push.js";
+        import { queueOfflineVisit, syncOfflineVisits, countQueuedVisits } from "./js/offline-queue.js";
+        import { initI18n, t } from "./js/i18n.js";
+
+        async function trySync() {
+            const pending = await countQueuedVisits();
+            if (pending === 0) return;
+            const { synced } = await syncOfflineVisits();
+            if (synced > 0) showToast(`Synced ${synced} offline entr${synced === 1 ? "y" : "ies"}.`, "success");
+        }
+        window.addEventListener("online", trySync);
+
+        let buildingId = null;
+        let guardGateId = null;
+        let selectedType = null;
+        let allUnits = [];
+        let dailyHelpMatch = null;
+        let dailyHelpAutoApprove = false;
+        let blockedVisitor = false;
+        let gatePassMatch = null;
+        let deliveryPreapprovalMatch = null;
+
+        // allowed_from/allowed_to are Postgres "time" values ("HH:MM:SS"). Only
+        // restricts auto-approval of a standing daily-help pass — outside the
+        // window, the guard still rings the resident like any other visitor
+        // instead of silently waving the helper through.
+        function isWithinAllowedHours(allowedFrom, allowedTo) {
+            if (!allowedFrom || !allowedTo) return true;
+            const now = new Date();
+            const current = now.getHours() * 60 + now.getMinutes();
+            const [fh, fm] = allowedFrom.split(":").map(Number);
+            const [th, tm] = allowedTo.split(":").map(Number);
+            const from = fh * 60 + fm;
+            const to = th * 60 + tm;
+            return from <= to ? (current >= from && current <= to) : (current >= from || current <= to);
+        }
+        let photoBlob = null;
+        let cameraStream = null;
+        let currentVisitId = null;
+        let waitTimers = [];
+        let realtimeChannel = null;
+        let myProfileId = null;
+
+        const VISITOR_TYPES = [
+            { id: "guest", i18nKey: "type_guest", icon: "fa-user" },
+            { id: "delivery", i18nKey: "type_delivery", icon: "fa-box" },
+            { id: "cab", i18nKey: "type_cab", icon: "fa-taxi" },
+            { id: "service", i18nKey: "type_service", icon: "fa-screwdriver-wrench" },
+            { id: "daily_help", i18nKey: "type_daily_help", icon: "fa-broom" },
+            { id: "office", i18nKey: "type_office", icon: "fa-briefcase" },
+            { id: "other", i18nKey: "type_other", icon: "fa-ellipsis" }
+        ];
+
+        function showStep(name) {
+            document.querySelectorAll("[data-step]").forEach((el) => el.classList.toggle("active", el.dataset.step === name));
+        }
+
+        function clearTimers() {
+            waitTimers.forEach(clearTimeout);
+            waitTimers = [];
+        }
+
+        document.getElementById("backBtn").addEventListener("click", (e) => {
+            if (document.querySelector('[data-step="type"]').classList.contains("active")) return;
+            e.preventDefault();
+            clearTimers();
+            stopCamera(cameraStream);
+            if (realtimeChannel) supabase.removeChannel(realtimeChannel);
+            resetForm();
+            showStep("type");
+        });
+
+        // ---------- STEP: type ----------
+        function renderTypeGrid() {
+            document.getElementById("typeGrid").innerHTML = VISITOR_TYPES.map((vt) => `
+                <button class="type-btn" data-type="${vt.id}"><i class="fa-solid ${vt.icon}"></i><span>${t(vt.i18nKey)}</span></button>
+            `).join("");
+        }
+
+        document.getElementById("typeGrid").addEventListener("click", (e) => {
+            const btn = e.target.closest(".type-btn");
+            if (!btn) return;
+            selectedType = btn.dataset.type;
+            document.querySelectorAll(".type-btn").forEach((b) => b.classList.toggle("selected", b === btn));
+            document.getElementById("companyGrid").style.display = selectedType === "delivery" ? "grid" : "none";
+            document.getElementById("orderIdGroup").style.display = selectedType === "delivery" ? "block" : "none";
+            showStep("details");
+        });
+
+        document.getElementById("showCodeEntryBtn").addEventListener("click", () => {
+            document.getElementById("codeEntryGroup").style.display = "block";
+        });
+
+        document.getElementById("verifyCodeBtn").addEventListener("click", async () => {
+            const code = document.getElementById("codeInput").value.trim();
+            if (!code) return;
+            const nowIso = new Date().toISOString();
+            const { data, error } = await supabase
+                .from("gate_passes")
+                .select("*, units:unit_id (id, label, number)")
+                .eq("building_id", buildingId)
+                .eq("code", code)
+                .eq("status", "active")
+                .lte("valid_from", nowIso)
+                .gte("valid_until", nowIso)
+                .maybeSingle();
+
+            if (error || !data || data.uses_count >= data.max_uses) {
+                showToast("Invalid, expired, or already-used code.", "error");
+                return;
+            }
+
+            gatePassMatch = data;
+            selectedType = "guest";
+            document.getElementById("phoneInput").value = normalizeIndianPhone(data.visitor_phone) || "";
+            document.getElementById("nameInput").value = data.visitor_name || "";
+            document.getElementById("unitSelect").value = data.unit_id;
+            document.getElementById("repeatVisitorInfo").style.display = "block";
+            document.getElementById("repeatVisitorInfo").textContent = `Pre-approved for ${data.units?.label || data.units?.number || "this unit"} — photo is still required.`;
+            showStep("details");
+        });
+
+        // ---------- STEP: details ----------
+        async function loadCompanies() {
+            const { data } = await supabase.from("delivery_companies").select("*").eq("building_id", buildingId).eq("active", true).order("sort_order");
+            document.getElementById("companyGrid").innerHTML = (data ?? []).map((c) => `
+                <button class="company-btn" data-company="${escapeHtml(c.name)}"><i class="fa-solid ${c.icon}"></i>${escapeHtml(c.name)}</button>
+            `).join("");
+        }
+
+        document.getElementById("companyGrid").addEventListener("click", (e) => {
+            const btn = e.target.closest(".company-btn");
+            if (!btn) return;
+            document.querySelectorAll(".company-btn").forEach((b) => b.classList.toggle("selected", b === btn));
+        });
+
+        async function loadUnits() {
+            const { data } = await supabase.from("units").select("id, label, number, blocks:block_id (name)").eq("building_id", buildingId).order("number");
+            allUnits = data ?? [];
+            renderUnitOptions(allUnits);
+        }
+
+        function renderUnitOptions(units) {
+            document.getElementById("unitSelect").innerHTML = units.map((u) => `
+                <option value="${u.id}">${escapeHtml(u.blocks?.name || "")} - ${escapeHtml(u.label || u.number)}</option>
+            `).join("");
+        }
+
+        document.getElementById("unitSearch").addEventListener("input", (e) => {
+            const q = e.target.value.trim().toLowerCase();
+            renderUnitOptions(allUnits.filter((u) =>
+                (u.blocks?.name || "").toLowerCase().includes(q) || (u.label || u.number || "").toLowerCase().includes(q)
+            ));
+        });
+
+        document.getElementById("phoneInput").addEventListener("blur", async () => {
+            const phone = normalizeIndianPhone(document.getElementById("phoneInput").value);
+            document.getElementById("blockedWarning").style.display = "none";
+            document.getElementById("dailyHelpWarning").style.display = "none";
+            document.getElementById("repeatVisitorInfo").style.display = "none";
+            dailyHelpMatch = null;
+            dailyHelpAutoApprove = false;
+            if (!phone) return;
+            const e164 = toE164(phone);
+
+            const { data: blocked } = await supabase.from("blocked_people").select("reason").eq("building_id", buildingId).eq("phone", e164).maybeSingle();
+            blockedVisitor = !!blocked;
+            if (blocked) {
+                const el = document.getElementById("blockedWarning");
+                el.style.display = "block";
+                el.textContent = `⚠ BLOCKED VISITOR — reason: ${blocked.reason}. Admin has flagged this number.`;
+                document.getElementById("toPhotoBtn").disabled = true;
+            } else {
+                document.getElementById("toPhotoBtn").disabled = false;
+            }
+
+            if (selectedType === "daily_help") {
+                const { data: dh } = await supabase.from("daily_help").select("*").eq("building_id", buildingId).eq("phone", e164).maybeSingle();
+                if (dh) {
+                    dailyHelpMatch = dh;
+                    document.getElementById("nameInput").value = dh.name;
+                    if (dh.status === "blocked") {
+                        const el = document.getElementById("dailyHelpWarning");
+                        el.style.display = "block";
+                        el.textContent = "🚫 This daily help pass has been BLOCKED by the resident/admin. Entry not permitted.";
+                        document.getElementById("toPhotoBtn").disabled = true;
+                    } else if (!isWithinAllowedHours(dh.allowed_from, dh.allowed_to)) {
+                        dailyHelpAutoApprove = false;
+                        document.getElementById("toPhotoBtn").disabled = false;
+                        const el = document.getElementById("dailyHelpWarning");
+                        el.style.display = "block";
+                        el.textContent = `⏰ Outside this helper's allowed hours (${dh.allowed_from?.slice(0, 5)}–${dh.allowed_to?.slice(0, 5)}) — will ring the resident for manual approval instead of auto-approving.`;
+                    } else {
+                        dailyHelpAutoApprove = true;
+                        document.getElementById("toPhotoBtn").disabled = false;
+                        document.getElementById("repeatVisitorInfo").style.display = "block";
+                        document.getElementById("repeatVisitorInfo").textContent = `Standing pass found for ${dh.name} (${dh.role || "daily help"}) — will be auto-approved.`;
+                    }
+                }
+                return;
+            }
+
+            const { data: visitorRecord } = await supabase.from("visitors").select("*").eq("building_id", buildingId).eq("phone", e164).maybeSingle();
+            if (visitorRecord) {
+                document.getElementById("nameInput").value = visitorRecord.name || "";
+                if (visitorRecord.id_type) document.getElementById("idTypeInput").value = visitorRecord.id_type;
+                if (visitorRecord.id_last4) document.getElementById("idLast4Input").value = visitorRecord.id_last4;
+                document.getElementById("repeatVisitorInfo").style.display = "block";
+                document.getElementById("repeatVisitorInfo").textContent = "Returning visitor — details auto-filled.";
+            }
+        });
+
+        document.getElementById("toPhotoBtn").addEventListener("click", async () => {
+            if (!document.getElementById("nameInput").value.trim()) { showToast("Enter visitor name.", "error"); return; }
+            if (!document.getElementById("unitSelect").value) { showToast("Select a unit.", "error"); return; }
+            if (dailyHelpMatch?.status === "blocked") { showToast("This daily help pass is blocked.", "error"); return; }
+            if (blockedVisitor) { showToast("This visitor is blocked and cannot be submitted.", "error"); return; }
+
+            deliveryPreapprovalMatch = null;
+            if (selectedType === "delivery") {
+                const company = document.querySelector(".company-btn.selected")?.dataset.company;
+                const unitId = document.getElementById("unitSelect").value;
+                if (company) {
+                    const { data: dp } = await supabase
+                        .from("delivery_preapprovals")
+                        .select("*")
+                        .eq("unit_id", unitId)
+                        .eq("company", company)
+                        .gt("expires_at", new Date().toISOString())
+                        .order("expires_at", { ascending: false })
+                        .limit(1)
+                        .maybeSingle();
+                    if (dp) {
+                        deliveryPreapprovalMatch = dp;
+                        showToast(`Resident is expecting a ${company} delivery — will be auto-approved.`, "success");
+                    }
+                }
+            }
+
+            showStep("photo");
+            openCamera();
+        });
+
+        // ---------- STEP: photo ----------
+        async function openCamera() {
+            try {
+                cameraStream = await startCamera(document.getElementById("cameraVideo"));
+            } catch (err) {
+                showToast("Camera unavailable — use the phone camera button below.", "error");
+            }
+        }
+
+        document.getElementById("captureBtn").addEventListener("click", async () => {
+            const video = document.getElementById("cameraVideo");
+            photoBlob = await captureFrame(video);
+            stopCamera(cameraStream);
+            video.srcObject = null;
+            document.getElementById("cameraBox").innerHTML = `<img src="${URL.createObjectURL(photoBlob)}" alt="Captured">`;
+            document.getElementById("submitEntryBtn").disabled = false;
+        });
+
+        document.getElementById("fileFallbackBtn").addEventListener("click", () => document.getElementById("fileFallback").click());
+        document.getElementById("fileFallback").addEventListener("change", (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            photoBlob = file;
+            stopCamera(cameraStream);
+            document.getElementById("cameraBox").innerHTML = `<img src="${URL.createObjectURL(file)}" alt="Captured">`;
+            document.getElementById("submitEntryBtn").disabled = false;
+        });
+
+        document.getElementById("submitEntryBtn").addEventListener("click", submitEntry);
+
+        async function submitEntry() {
+            if (!photoBlob) { showToast("Photo is required.", "error"); return; }
+            if (blockedVisitor) { showToast("This visitor is blocked and cannot be submitted.", "error"); return; }
+            const btn = document.getElementById("submitEntryBtn");
+            btn.disabled = true;
+
+            const phone = normalizeIndianPhone(document.getElementById("phoneInput").value);
+            const e164 = phone ? toE164(phone) : null;
+            const name = document.getElementById("nameInput").value.trim();
+            const unitId = document.getElementById("unitSelect").value;
+            const idType = document.getElementById("idTypeInput").value || null;
+            const idLast4 = document.getElementById("idLast4Input").value || null;
+            const company = document.querySelector(".company-btn.selected")?.dataset.company || null;
+
+            // Offline: can't reach Supabase at all, so skip straight to the local
+            // queue instead of letting every call below fail one at a time. Approval
+            // still needs a phone call per spec — this only gets the record onto the
+            // device and, later, into the database.
+            if (!navigator.onLine) {
+                // No network at all here — guardProfileId was captured at login/init
+                // time (see init()), so this branch makes zero Supabase calls.
+                const visitId = crypto.randomUUID();
+                await queueOfflineVisit({
+                    id: visitId,
+                    buildingId,
+                    gateId: guardGateId,
+                    guardId: myProfileId,
+                    unitId,
+                    visitorE164: e164,
+                    visitorName: name,
+                    visitType: selectedType,
+                    purpose: document.getElementById("purposeInput").value || null,
+                    peopleCount: parseInt(document.getElementById("peopleInput").value || "1", 10),
+                    vehicleNumber: document.getElementById("vehicleInput").value || null,
+                    photoBlob,
+                    createdAt: new Date().toISOString()
+                });
+
+                // Can't look up the resident's phone without a network — the guard
+                // calls them directly using whatever contact method they already have
+                // (register, intercom, personal knowledge), per the spec's "approval is
+                // still required by phone call."
+                document.getElementById("offlineCallResidentBtn").style.display = "none";
+
+                showStep("offline");
+                btn.disabled = false;
+                return;
+            }
+
+            const { data: { user } } = await supabase.auth.getUser();
+            const visitId = crypto.randomUUID();
+            const photoPath = `${buildingId}/${visitId}.jpg`;
+
+            const { error: uploadErr } = await supabase.storage.from("visitor-photos").upload(photoPath, photoBlob, { contentType: "image/jpeg" });
+            if (uploadErr) { showToast(uploadErr.message, "error"); btn.disabled = false; return; }
+
+            if (e164 && selectedType !== "daily_help") {
+                await supabase.from("visitors").upsert({
+                    building_id: buildingId, phone: e164, name, default_type: selectedType,
+                    id_type: idType, id_last4: idLast4, updated_at: new Date().toISOString()
+                }, { onConflict: "building_id,phone" });
+            }
+
+            const isStandingApproved = dailyHelpAutoApprove || !!gatePassMatch || !!deliveryPreapprovalMatch;
+            const peopleCount = parseInt(document.getElementById("peopleInput").value || "1", 10);
+            const purpose = document.getElementById("purposeInput").value || null;
+            const vehicleNumber = document.getElementById("vehicleInput").value || null;
+            const orderIdLast4 = document.getElementById("orderIdInput").value || null;
+
+            let insertErr = null;
+            if (isStandingApproved) {
+                // A standing approval (gate pass / daily help / delivery
+                // pre-approval) must be verified server-side before a visit can
+                // start already-approved — this function re-checks the backing
+                // record is real, active, and within its valid window, and does
+                // the gate-pass uses_count/status bump atomically with the insert.
+                const { error } = await supabase.rpc("create_preapproved_visit", {
+                    p_id: visitId, p_building_id: buildingId, p_unit_id: unitId, p_gate_id: guardGateId,
+                    p_visitor_phone: e164 || phone || "unknown", p_visitor_name: name, p_visit_type: selectedType, p_purpose: purpose,
+                    p_people_count: peopleCount, p_vehicle_number: vehicleNumber, p_company: company, p_order_id_last4: orderIdLast4,
+                    p_id_type: idType, p_id_last4: idLast4, p_photo_path: photoPath,
+                    p_daily_help_id: dailyHelpMatch?.id || null, p_gate_pass_id: gatePassMatch?.id || null
+                });
+                insertErr = error;
+            } else {
+                const { error } = await supabase.from("visits").insert({
+                    id: visitId,
+                    building_id: buildingId,
+                    unit_id: unitId,
+                    gate_id: guardGateId,
+                    visitor_phone: e164 || phone || "unknown",
+                    visitor_name: name,
+                    visit_type: selectedType,
+                    purpose,
+                    people_count: peopleCount,
+                    vehicle_number: vehicleNumber,
+                    company,
+                    order_id_last4: orderIdLast4,
+                    id_type: idType,
+                    id_last4: idLast4,
+                    photo_path: photoPath,
+                    daily_help_id: dailyHelpMatch?.id || null,
+                    gate_pass_id: gatePassMatch?.id || null,
+                    status: "pending",
+                    created_by: user.id
+                });
+                insertErr = error;
+            }
+
+            if (insertErr) { showToast(dbErrorMessage(insertErr), "error"); btn.disabled = false; return; }
+
+            await supabase.from("visit_events").insert({
+                visit_id: visitId, event_type: "created", actor_id: user.id,
+                meta: { via: gatePassMatch ? "gate_pass" : deliveryPreapprovalMatch ? "delivery_preapproval" : dailyHelpMatch ? "daily_help" : "standard" }
+            });
+
+            // Best-effort push — never blocks the gate flow if push isn't configured
+            // yet or the resident has no registered device.
+            if (deliveryPreapprovalMatch) {
+                notify("delivery_arrived", visitId);
+            } else if (!isStandingApproved) {
+                notify("visitor_waiting", visitId);
+            }
+
+            currentVisitId = visitId;
+            document.getElementById("waitingPhoto").src = URL.createObjectURL(photoBlob);
+            document.getElementById("resultPhoto").src = URL.createObjectURL(photoBlob);
+
+            if (isStandingApproved) {
+                showResult({ status: "approved", responded_at: new Date().toISOString() }, true);
+            } else {
+                enterWaitingState();
+            }
+        }
+
+        // ---------- STEP: waiting ----------
+        function enterWaitingState() {
+            showStep("waiting");
+            document.getElementById("waitingTitle").textContent = t("waiting_for_approval");
+            document.getElementById("waitingMeta").textContent = "Resident has been notified.";
+            document.getElementById("escalationButtons").style.display = "none";
+            document.getElementById("phoneApprovalForm").style.display = "none";
+            document.getElementById("phoneApproverName").value = "";
+
+            waitTimers.push(setTimeout(async () => {
+                const { data: { user } } = await supabase.auth.getUser();
+                await supabase.from("visit_events").insert({ visit_id: currentVisitId, event_type: "rang_again", actor_id: user.id });
+                document.getElementById("waitingMeta").textContent = "Ringing again...";
+            }, 30000));
+
+            waitTimers.push(setTimeout(async () => {
+                document.getElementById("escalationButtons").style.display = "flex";
+                const unitId = document.getElementById("unitSelect").value;
+                const name = document.getElementById("nameInput").value.trim();
+
+                const { data: unitMember } = await supabase
+                    .from("unit_members")
+                    .select("profile_id")
+                    .eq("unit_id", unitId)
+                    .order("is_primary", { ascending: false })
+                    .limit(1)
+                    .maybeSingle();
+                if (unitMember?.profile_id) {
+                    const { data: residentContact } = await supabase.rpc("get_profile_contact", { p_profile_id: unitMember.profile_id, p_building_id: buildingId });
+                    if (residentContact?.[0]?.phone) document.getElementById("callResidentBtn").href = telLink(residentContact[0].phone);
+                }
+
+                const { data: officeContacts } = await supabase.rpc("get_office_contacts", { p_building_id: buildingId });
+                const committeeContact = (officeContacts ?? []).find((c) => c.role === "admin" || c.role === "committee");
+                if (committeeContact?.phone) document.getElementById("callCommitteeBtn").href = telLink(committeeContact.phone);
+
+                // Section 8: "after 2 minutes... alert the unit's backup contacts" —
+                // approximated here as the building's admin/committee, since there's
+                // no separate backup-contact list yet.
+                const { data: { user } } = await supabase.auth.getUser();
+                await supabase.from("visit_events").insert({ visit_id: currentVisitId, event_type: "backup_alerted", actor_id: user.id });
+                notify("visitor_waiting_escalation", currentVisitId);
+            }, 120000));
+
+            realtimeChannel = supabase
+                .channel(`visit-${currentVisitId}`)
+                .on("postgres_changes", { event: "UPDATE", schema: "public", table: "visits", filter: `id=eq.${currentVisitId}` }, (payload) => {
+                    if (payload.new.status !== "pending") {
+                        clearTimers();
+                        showResult(payload.new, false);
+                    }
+                })
+                .subscribe();
+        }
+
+        // Once the guard has the resident on the phone (Call Resident above) and
+        // gets a verbal decision, this records it the same way the in-app
+        // approval would — approve_visit_by_phone() refuses to proceed unless the
+        // typed name resolves to a real approved member of this exact unit, so a
+        // guard can never record "approved, no name given." The realtime
+        // subscription above picks up the resulting visits UPDATE and moves to
+        // the result screen automatically, same as an in-app decision.
+        //
+        // Notifying the unit is NOT done here — a database trigger on
+        // visit_approvals (0039) does it server-side instead, so the unit still
+        // gets notified even if this tab closes the instant the RPC resolves.
+        document.getElementById("recordPhoneApprovalBtn").addEventListener("click", () => {
+            document.getElementById("phoneApprovalForm").style.display = "block";
+        });
+
+        async function submitPhoneApproval(decision) {
+            const name = document.getElementById("phoneApproverName").value.trim();
+            if (!name) {
+                showToast("Enter the resident's name first.", "error");
+                return;
+            }
+            const { error } = await supabase.rpc("approve_visit_by_phone", {
+                p_visit_id: currentVisitId, p_decision: decision, p_approver_name: name
+            });
+            if (error) {
+                showToast(error.message, "error");
+                return;
+            }
+        }
+        document.getElementById("phoneApproveBtn").addEventListener("click", () => submitPhoneApproval("approved"));
+        document.getElementById("phoneRejectBtn").addEventListener("click", () => submitPhoneApproval("rejected"));
+
+        // ---------- STEP: result ----------
+        async function showResult(visit, isStanding) {
+            showStep("result");
+            const icon = document.getElementById("resultIcon");
+            const title = document.getElementById("resultTitle");
+            const meta = document.getElementById("resultMeta");
+            const allowBtn = document.getElementById("allowEntryBtn");
+            allowBtn.style.display = "none";
+
+            icon.className = `result-icon ${visit.status}`;
+            if (visit.status === "approved") {
+                icon.innerHTML = `<i class="fa-solid fa-check"></i>`;
+                title.textContent = isStanding ? "Standing pass — Approved" : "APPROVED";
+                allowBtn.style.display = "block";
+            } else if (visit.status === "rejected") {
+                icon.innerHTML = `<i class="fa-solid fa-xmark"></i>`;
+                title.textContent = "REJECTED";
+            } else if (visit.status === "leave_at_gate") {
+                icon.innerHTML = `<i class="fa-solid fa-box"></i>`;
+                title.textContent = "Leave At Gate";
+            }
+            meta.textContent = visit.responded_at ? `Answered ${formatIST(visit.responded_at)}` : "";
+        }
+
+        document.getElementById("allowEntryBtn").addEventListener("click", async () => {
+            const { data: { user } } = await supabase.auth.getUser();
+            const { error } = await supabase.from("visits").update({
+                status: "inside", entry_at: new Date().toISOString(), entry_by: user.id, gate_id: guardGateId
+            }).eq("id", currentVisitId);
+            if (error) { showToast(error.message, "error"); return; }
+            await supabase.from("visit_events").insert({ visit_id: currentVisitId, event_type: "entry_allowed", actor_id: user.id });
+            showToast("Entry allowed.", "success");
+            document.getElementById("allowEntryBtn").style.display = "none";
+            document.getElementById("resultTitle").textContent = "Entry Allowed ✅";
+        });
+
+        document.getElementById("newEntryBtn").addEventListener("click", () => {
+            clearTimers();
+            if (realtimeChannel) supabase.removeChannel(realtimeChannel);
+            resetForm();
+            showStep("type");
+        });
+
+        document.getElementById("offlineNewEntryBtn").addEventListener("click", () => {
+            document.getElementById("offlineCallResidentBtn").style.display = "flex";
+            resetForm();
+            showStep("type");
+        });
+
+        function resetForm() {
+            selectedType = null;
+            dailyHelpMatch = null;
+            dailyHelpAutoApprove = false;
+            blockedVisitor = false;
+            gatePassMatch = null;
+            deliveryPreapprovalMatch = null;
+            photoBlob = null;
+            currentVisitId = null;
+            document.querySelectorAll(".type-btn, .company-btn").forEach((b) => b.classList.remove("selected"));
+            document.getElementById("codeEntryGroup").style.display = "none";
+            document.getElementById("codeInput").value = "";
+            document.getElementById("phoneInput").value = "";
+            document.getElementById("nameInput").value = "";
+            document.getElementById("purposeInput").value = "";
+            document.getElementById("vehicleInput").value = "";
+            document.getElementById("peopleInput").value = "1";
+            document.getElementById("idTypeInput").value = "";
+            document.getElementById("idLast4Input").value = "";
+            document.getElementById("orderIdInput").value = "";
+            document.getElementById("toPhotoBtn").disabled = false;
+            document.getElementById("submitEntryBtn").disabled = true;
+            document.getElementById("blockedWarning").style.display = "none";
+            document.getElementById("dailyHelpWarning").style.display = "none";
+            document.getElementById("repeatVisitorInfo").style.display = "none";
+        }
+
+        async function init() {
+            await initI18n();
+            renderTypeGrid();
+            const ctx = await requireActiveBuilding();
+            if (!ctx) return;
+            buildingId = ctx.buildingId;
+
+            // Cached from local session storage, not a network round-trip — needed so
+            // the offline branch above can tag a queued entry with the guard's id
+            // without requiring connectivity.
+            const { data: { session } } = await supabase.auth.getSession();
+            myProfileId = session?.user?.id || null;
+
+            const { data: gate } = await supabase.from("gates").select("id").eq("building_id", buildingId).limit(1).maybeSingle();
+            guardGateId = gate?.id || null;
+
+            if (navigator.onLine) trySync();
+
+            await loadCompanies();
+            await loadUnits();
+
+            const resumeVisitId = new URLSearchParams(window.location.search).get("visit");
+            if (resumeVisitId) {
+                const { data: visit } = await supabase.from("visits").select("*").eq("id", resumeVisitId).maybeSingle();
+                if (visit) {
+                    currentVisitId = visit.id;
+                    const { data: signed } = await supabase.storage.from("visitor-photos").createSignedUrl(visit.photo_path, 300);
+                    const photoUrl = signed?.signedUrl || "";
+                    document.getElementById("waitingPhoto").src = photoUrl;
+                    document.getElementById("resultPhoto").src = photoUrl;
+                    if (visit.status === "pending") {
+                        enterWaitingState();
+                    } else {
+                        showResult(visit, false);
+                        if (visit.status === "inside" || visit.status === "exited") {
+                            document.getElementById("allowEntryBtn").style.display = "none";
+                            document.getElementById("resultTitle").textContent = visit.status === "inside" ? "Already inside" : "Already exited";
+                        }
+                    }
+                }
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>

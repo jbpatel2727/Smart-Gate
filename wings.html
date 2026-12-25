@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wings / Blocks</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/shared.css">
+
+    <style>
+        .header { justify-content: space-between; }
+        .add-icon-btn {
+            background: var(--color-primary);
+            color: #fff;
+            width: 34px; height: 34px;
+            border-radius: 50%;
+            border: none;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .block-card { padding: 14px; margin-bottom: 14px; }
+        .block-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .block-card-header h4 { font-size: 14px; font-weight: 700; }
+
+        .unit-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 8px;
+            padding: 10px;
+            border: 1px solid var(--color-border);
+            border-radius: 10px;
+            margin-bottom: 8px;
+        }
+        .unit-label { font-size: 13px; font-weight: 700; }
+        .occupant-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+        .occupant-chip {
+            background: var(--color-info-bg);
+            color: var(--color-info);
+            font-size: 10px;
+            font-weight: 600;
+            padding: 3px 8px;
+            border-radius: 20px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        .occupant-chip .remove-chip { cursor: pointer; opacity: 0.7; }
+        .occupant-empty { font-size: 11px; color: var(--color-text-muted); margin-top: 4px; }
+        .assign-btn {
+            background: none;
+            border: 1px dashed var(--color-primary);
+            color: var(--color-primary);
+            font-size: 11px;
+            font-weight: 600;
+            padding: 5px 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .search-result-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            border: 1px solid var(--color-border);
+            border-radius: 10px;
+            margin-bottom: 8px;
+        }
+
+        .help-section { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--color-border); }
+        .help-section-title { font-size: 10px; font-weight: 700; color: var(--color-text-muted); text-transform: uppercase; margin-bottom: 6px; }
+        .help-chip {
+            background: #f8fafc;
+            border: 1px solid var(--color-border);
+            font-size: 10px;
+            font-weight: 600;
+            padding: 4px 8px;
+            border-radius: 20px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin: 0 6px 6px 0;
+        }
+        .help-chip.blocked { background: var(--color-danger-bg); color: var(--color-danger); border-color: var(--color-danger-border); }
+        .help-chip .toggle-help { cursor: pointer; opacity: 0.8; }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <div class="header">
+            <div style="display:flex;align-items:center;gap:16px;">
+                <a href="#" id="backBtn" class="back-btn"><i class="fa-solid fa-arrow-left"></i></a>
+                <h2>Wings / Blocks</h2>
+            </div>
+            <button class="add-icon-btn" id="addBlockBtn" style="display:none;" title="Add Block"><i class="fa-solid fa-plus"></i></button>
+        </div>
+
+        <div id="blocksContainer"></div>
+    </div>
+
+    <!-- Add Block modal -->
+    <div class="modal-overlay" id="addBlockModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Add Block / Wing</h3>
+                <button class="close-btn" onclick="document.getElementById('addBlockModal').classList.remove('active')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="addBlockForm">
+                <div class="form-group">
+                    <label>Name</label>
+                    <input type="text" id="blockName" required placeholder="e.g. Block E">
+                </div>
+                <div class="form-group">
+                    <label>Kind</label>
+                    <select id="blockKind">
+                        <option value="wing">Wing</option>
+                        <option value="tower">Tower</option>
+                        <option value="block">Block</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary">Save</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Add Unit modal -->
+    <div class="modal-overlay" id="addUnitModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Add Unit</h3>
+                <button class="close-btn" onclick="document.getElementById('addUnitModal').classList.remove('active')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="addUnitForm">
+                <div class="form-group">
+                    <label>Floor</label>
+                    <input type="text" id="unitFloor" placeholder="e.g. 2">
+                </div>
+                <div class="form-group">
+                    <label>Unit Number</label>
+                    <input type="text" id="unitNumber" required placeholder="e.g. 203">
+                </div>
+                <div class="form-group">
+                    <label>Kind</label>
+                    <select id="unitKind">
+                        <option value="flat">Flat</option>
+                        <option value="office">Office</option>
+                        <option value="shop">Shop</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary">Save</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Assign member modal -->
+    <div class="modal-overlay" id="assignModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Assign Member</h3>
+                <button class="close-btn" onclick="document.getElementById('assignModal').classList.remove('active')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="form-group">
+                <label>Search approved building members</label>
+                <input type="text" id="memberSearch" placeholder="Search by name or phone">
+            </div>
+            <div class="form-group">
+                <label>Relation</label>
+                <select id="assignRelation">
+                    <option value="owner">Owner</option>
+                    <option value="tenant">Tenant</option>
+                    <option value="family">Family</option>
+                </select>
+            </div>
+            <div id="memberSearchResults"></div>
+        </div>
+    </div>
+
+    <!-- Add Daily Help modal -->
+    <div class="modal-overlay" id="addHelpModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Add Daily Help</h3>
+                <button class="close-btn" onclick="document.getElementById('addHelpModal').classList.remove('active')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="addHelpForm">
+                <div class="form-group">
+                    <label>Name</label>
+                    <input type="text" id="helpName" required placeholder="Helper's name">
+                </div>
+                <div class="form-group">
+                    <label>Phone</label>
+                    <input type="tel" id="helpPhone" maxlength="10" required placeholder="10-digit mobile number">
+                </div>
+                <div class="form-group">
+                    <label>Role</label>
+                    <input type="text" id="helpRole" placeholder="e.g. Maid, Driver, Cook">
+                </div>
+                <div style="display:flex;gap:10px;">
+                    <div class="form-group" style="flex:1;">
+                        <label>Allowed From</label>
+                        <input type="time" id="helpFrom">
+                    </div>
+                    <div class="form-group" style="flex:1;">
+                        <label>Allowed Until</label>
+                        <input type="time" id="helpUntil">
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary">Save</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Daily help attendance modal -->
+    <div class="modal-overlay" id="attendanceModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="attendanceTitle">Attendance</h3>
+                <button class="close-btn" onclick="document.getElementById('attendanceModal').classList.remove('active')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="attendanceList"></div>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { requireActiveBuilding } from "./js/auth.js";
+        import { escapeHtml, renderLoading, renderEmpty, renderError, showToast, formatIST } from "./js/utils.js";
+
+        let buildingId = null;
+        let isAdmin = false;
+        let currentUnitIdForAssign = null;
+        let approvedMembersCache = null;
+        let myUnitIds = new Set();
+        let currentUnitIdForHelp = null;
+
+        document.getElementById("backBtn").addEventListener("click", (e) => {
+            e.preventDefault();
+            history.back();
+        });
+
+        async function loadAll() {
+            const container = document.getElementById("blocksContainer");
+            renderLoading(container, 4);
+
+            const [{ data: blocks, error: blockErr }, { data: units, error: unitErr }, { data: occupants, error: occErr }, { data: helpers, error: helpErr }] = await Promise.all([
+                supabase.from("blocks").select("*").eq("building_id", buildingId).order("sort_order"),
+                supabase.from("units").select("*").eq("building_id", buildingId).order("number"),
+                supabase.from("unit_members")
+                    .select("id, unit_id, relation, profile_id, units!inner(building_id)")
+                    .eq("units.building_id", buildingId),
+                supabase.from("daily_help").select("*").eq("building_id", buildingId)
+            ]);
+
+            if (blockErr || unitErr || occErr || helpErr) {
+                renderError(container, "Could not load blocks and units.", loadAll);
+                return;
+            }
+
+            if (blocks.length === 0) {
+                renderEmpty(container, "No blocks yet.", "fa-building");
+                return;
+            }
+
+            const occupantIds = [...new Set((occupants ?? []).map((o) => o.profile_id).filter(Boolean))];
+            const { data: occupantNames } = occupantIds.length
+                ? await supabase.rpc("get_profile_names", { p_profile_ids: occupantIds })
+                : { data: [] };
+            const occupantNameById = new Map((occupantNames ?? []).map((n) => [n.id, n.full_name]));
+            (occupants ?? []).forEach((o) => { o.profiles = { full_name: occupantNameById.get(o.profile_id) }; });
+
+            const occupantsByUnit = {};
+            for (const row of occupants ?? []) {
+                (occupantsByUnit[row.unit_id] ??= []).push(row);
+            }
+            const helpByUnit = {};
+            for (const row of helpers ?? []) {
+                (helpByUnit[row.unit_id] ??= []).push(row);
+            }
+
+            container.innerHTML = blocks.map((block) => {
+                const blockUnits = units.filter((u) => u.block_id === block.id);
+                return `
+                    <div class="card block-card">
+                        <div class="block-card-header">
+                            <h4><i class="fa-solid fa-building"></i> ${escapeHtml(block.name)}</h4>
+                            ${isAdmin ? `<button class="assign-btn add-unit-btn" data-block-id="${block.id}"><i class="fa-solid fa-plus"></i> Unit</button>` : ""}
+                        </div>
+                        ${blockUnits.length === 0
+                            ? `<p class="occupant-empty">No units yet.</p>`
+                            : blockUnits.map((u) => {
+                                const occ = occupantsByUnit[u.id] ?? [];
+                                const help = helpByUnit[u.id] ?? [];
+                                const canManageHelp = isAdmin || myUnitIds.has(u.id);
+                                return `
+                                    <div class="unit-row">
+                                        <div style="flex:1;">
+                                            <div class="unit-label">${escapeHtml(u.label || u.number)}</div>
+                                            ${occ.length === 0
+                                                ? `<div class="occupant-empty">Unoccupied</div>`
+                                                : `<div class="occupant-chips">${occ.map((o) => `
+                                                    <span class="occupant-chip">
+                                                        ${escapeHtml(o.profiles?.full_name || "Unknown")} (${o.relation})
+                                                        ${isAdmin ? `<i class="fa-solid fa-xmark remove-chip" data-unit-member-id="${o.id}"></i>` : ""}
+                                                    </span>
+                                                `).join("")}</div>`}
+                                            ${(help.length > 0 || canManageHelp) ? `
+                                                <div class="help-section">
+                                                    <div class="help-section-title">Daily Help</div>
+                                                    ${help.map((h) => `
+                                                        <span class="help-chip ${h.status === "blocked" ? "blocked" : ""}">
+                                                            ${escapeHtml(h.name)}${h.role ? " · " + escapeHtml(h.role) : ""}
+                                                            <i class="fa-solid fa-clock-rotate-left view-attendance" data-help-id="${h.id}" data-help-name="${escapeHtml(h.name)}" title="View attendance"></i>
+                                                            ${canManageHelp ? `<i class="fa-solid ${h.status === "blocked" ? "fa-lock-open" : "fa-ban"} toggle-help" data-help-id="${h.id}" data-current-status="${h.status}" title="${h.status === "blocked" ? "Unblock" : "Block"}"></i>` : ""}
+                                                        </span>
+                                                    `).join("")}
+                                                    ${canManageHelp ? `<button class="assign-btn add-help-btn" data-unit-id="${u.id}"><i class="fa-solid fa-plus"></i> Daily Help</button>` : ""}
+                                                </div>
+                                            ` : ""}
+                                        </div>
+                                        ${isAdmin ? `<button class="assign-btn assign-member-btn" data-unit-id="${u.id}"><i class="fa-solid fa-user-plus"></i></button>` : ""}
+                                    </div>
+                                `;
+                            }).join("")
+                        }
+                    </div>
+                `;
+            }).join("");
+        }
+
+        document.getElementById("blocksContainer").addEventListener("click", async (e) => {
+            const addUnitBtn = e.target.closest(".add-unit-btn");
+            const assignBtn = e.target.closest(".assign-member-btn");
+            const removeChip = e.target.closest(".remove-chip");
+            const addHelpBtn = e.target.closest(".add-help-btn");
+            const toggleHelp = e.target.closest(".toggle-help");
+            const viewAttendance = e.target.closest(".view-attendance");
+
+            if (addUnitBtn) {
+                document.getElementById("addUnitForm").dataset.blockId = addUnitBtn.dataset.blockId;
+                document.getElementById("addUnitModal").classList.add("active");
+            } else if (assignBtn) {
+                currentUnitIdForAssign = assignBtn.dataset.unitId;
+                document.getElementById("memberSearch").value = "";
+                document.getElementById("memberSearchResults").innerHTML = "";
+                document.getElementById("assignModal").classList.add("active");
+            } else if (removeChip) {
+                if (!confirm("Remove this person from the unit?")) return;
+                const { error } = await supabase.from("unit_members").delete().eq("id", removeChip.dataset.unitMemberId);
+                if (error) { showToast(error.message, "error"); return; }
+                showToast("Removed.", "success");
+                loadAll();
+            } else if (addHelpBtn) {
+                currentUnitIdForHelp = addHelpBtn.dataset.unitId;
+                document.getElementById("addHelpForm").reset();
+                document.getElementById("addHelpModal").classList.add("active");
+            } else if (toggleHelp) {
+                const newStatus = toggleHelp.dataset.currentStatus === "blocked" ? "active" : "blocked";
+                const { error } = await supabase.from("daily_help").update({ status: newStatus }).eq("id", toggleHelp.dataset.helpId);
+                if (error) { showToast(error.message, "error"); return; }
+                showToast(newStatus === "blocked" ? "Daily help blocked." : "Daily help unblocked.", "success");
+                loadAll();
+            } else if (viewAttendance) {
+                document.getElementById("attendanceTitle").textContent = `Attendance — ${viewAttendance.dataset.helpName}`;
+                const list = document.getElementById("attendanceList");
+                renderLoading(list, 3);
+                document.getElementById("attendanceModal").classList.add("active");
+
+                const { data, error } = await supabase
+                    .from("visits")
+                    .select("entry_at, exit_at, status, created_at")
+                    .eq("daily_help_id", viewAttendance.dataset.helpId)
+                    .order("created_at", { ascending: false })
+                    .limit(15);
+
+                if (error) { renderError(list, "Could not load attendance.", () => {}); return; }
+                if (data.length === 0) { renderEmpty(list, "No visits recorded yet.", "fa-clock-rotate-left"); return; }
+
+                list.innerHTML = data.map((v) => `
+                    <div class="search-result-row">
+                        <div>
+                            <div style="font-size:12px;font-weight:600;">${v.entry_at ? formatIST(v.entry_at) : "Not yet entered"}</div>
+                            <div style="font-size:11px;color:var(--color-text-muted);">${v.exit_at ? "Exited " + formatIST(v.exit_at) : "Status: " + escapeHtml(v.status)}</div>
+                        </div>
+                    </div>
+                `).join("");
+            }
+        });
+
+        document.getElementById("addHelpForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const { data: { user } } = await supabase.auth.getUser();
+            const { error } = await supabase.from("daily_help").insert({
+                building_id: buildingId,
+                unit_id: currentUnitIdForHelp,
+                name: document.getElementById("helpName").value,
+                phone: (() => {
+                    const digits = document.getElementById("helpPhone").value.replace(/\D/g, "");
+                    return digits.length === 10 ? `+91${digits}` : digits;
+                })(),
+                role: document.getElementById("helpRole").value || null,
+                allowed_from: document.getElementById("helpFrom").value || null,
+                allowed_to: document.getElementById("helpUntil").value || null,
+                created_by: user.id
+            });
+            if (error) { showToast(error.message, "error"); return; }
+            document.getElementById("addHelpModal").classList.remove("active");
+            showToast("Daily help added.", "success");
+            loadAll();
+        });
+
+        document.getElementById("addBlockBtn").addEventListener("click", () => {
+            document.getElementById("addBlockModal").classList.add("active");
+        });
+
+        document.getElementById("addBlockForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const { error } = await supabase.from("blocks").insert({
+                building_id: buildingId,
+                name: document.getElementById("blockName").value,
+                kind: document.getElementById("blockKind").value
+            });
+            if (error) { showToast(error.message, "error"); return; }
+            document.getElementById("addBlockModal").classList.remove("active");
+            document.getElementById("addBlockForm").reset();
+            showToast("Block added.", "success");
+            loadAll();
+        });
+
+        document.getElementById("addUnitForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const blockId = e.target.dataset.blockId;
+            const { error } = await supabase.from("units").insert({
+                building_id: buildingId,
+                block_id: blockId,
+                floor: document.getElementById("unitFloor").value || null,
+                number: document.getElementById("unitNumber").value,
+                kind: document.getElementById("unitKind").value
+            });
+            if (error) { showToast(error.message, "error"); return; }
+            document.getElementById("addUnitModal").classList.remove("active");
+            document.getElementById("addUnitForm").reset();
+            showToast("Unit added.", "success");
+            loadAll();
+        });
+
+        async function loadApprovedMembers() {
+            if (approvedMembersCache) return approvedMembersCache;
+            const { data } = await supabase
+                .from("building_members")
+                .select("profiles:profile_id (id, full_name, phone)")
+                .eq("building_id", buildingId)
+                .eq("status", "approved");
+            approvedMembersCache = (data ?? []).map((r) => r.profiles).filter(Boolean);
+            return approvedMembersCache;
+        }
+
+        document.getElementById("memberSearch").addEventListener("input", async (e) => {
+            const query = e.target.value.trim().toLowerCase();
+            const container = document.getElementById("memberSearchResults");
+            const members = await loadApprovedMembers();
+            const matches = query
+                ? members.filter((m) => (m.full_name || "").toLowerCase().includes(query) || (m.phone || "").includes(query))
+                : members;
+
+            container.innerHTML = matches.slice(0, 20).map((m) => `
+                <div class="search-result-row">
+                    <div>
+                        <div style="font-size:13px;font-weight:600;">${escapeHtml(m.full_name || "Unnamed")}</div>
+                        <div style="font-size:11px;color:var(--color-text-muted);">${escapeHtml(m.phone || "")}</div>
+                    </div>
+                    <button class="btn btn-primary pick-member-btn" style="width:auto;padding:6px 12px;" data-profile-id="${m.id}">Assign</button>
+                </div>
+            `).join("") || `<p class="occupant-empty">No matches.</p>`;
+        });
+
+        document.getElementById("memberSearchResults").addEventListener("click", async (e) => {
+            const btn = e.target.closest(".pick-member-btn");
+            if (!btn) return;
+            const relation = document.getElementById("assignRelation").value;
+            const { error } = await supabase.from("unit_members").insert({
+                unit_id: currentUnitIdForAssign,
+                profile_id: btn.dataset.profileId,
+                relation
+            });
+            if (error) { showToast(error.message, "error"); return; }
+            document.getElementById("assignModal").classList.remove("active");
+            showToast("Member assigned.", "success");
+            loadAll();
+        });
+
+        async function init() {
+            const ctx = await requireActiveBuilding();
+            if (!ctx) return;
+            buildingId = ctx.buildingId;
+            isAdmin = ["admin", "committee", "super_admin"].includes(ctx.role);
+            document.getElementById("addBlockBtn").style.display = isAdmin ? "flex" : "none";
+
+            const { data: { user } } = await supabase.auth.getUser();
+            const { data: myUnits } = await supabase.from("unit_members").select("unit_id").eq("profile_id", user.id);
+            myUnitIds = new Set((myUnits ?? []).map((u) => u.unit_id));
+
+            await loadAll();
+        }
+
+        init();
+    </script>
+</body>
+</html>

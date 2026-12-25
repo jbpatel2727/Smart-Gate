@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Complaints &amp; Service Requests</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/shared.css">
+
+    <style>
+        .form-card { padding: 16px; margin-bottom: 20px; }
+        .form-card h4 { font-size: 15px; font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+        .category-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 14px; }
+        .cat-btn { padding: 10px 2px; border-radius: 10px; border: 1px solid var(--color-border); background: #fff; text-align: center; cursor: pointer; font-size: 10px; font-weight: 600; }
+        .cat-btn i { display: block; font-size: 15px; color: var(--color-primary); margin-bottom: 4px; }
+        .cat-btn.selected { border-color: var(--color-primary); background: var(--color-primary-light); }
+        .section-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; }
+        .req-card { padding: 14px; margin-bottom: 10px; cursor: pointer; }
+        .req-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+        .req-ticket { font-size: 11px; color: var(--color-text-muted); font-weight: 600; }
+        .req-desc { font-size: 13px; color: var(--color-text); margin-top: 4px; }
+        .req-meta { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <div class="header">
+            <a href="society.html" class="back-btn"><i class="fa-solid fa-arrow-left"></i></a>
+            <h2>Complaints &amp; Service</h2>
+        </div>
+
+        <div class="card form-card">
+            <h4><i class="fa-solid fa-file-circle-exclamation"></i> New Request</h4>
+            <div class="category-grid" id="categoryGrid"></div>
+
+            <div class="form-group" id="unitPickerGroup" style="display:none;">
+                <label>Unit</label>
+                <select id="unitPicker"></select>
+            </div>
+            <div class="form-group">
+                <label>Describe the issue</label>
+                <textarea id="descInput" rows="3" required placeholder="Describe your issue clearly..."></textarea>
+            </div>
+            <div style="display:flex;gap:10px;">
+                <div class="form-group" style="flex:1;">
+                    <label>Priority</label>
+                    <select id="priorityInput">
+                        <option value="low">Low</option>
+                        <option value="medium" selected>Medium</option>
+                        <option value="high">High</option>
+                        <option value="urgent">Urgent</option>
+                    </select>
+                </div>
+                <div class="form-group" style="flex:1;">
+                    <label>Preferred Time</label>
+                    <input type="datetime-local" id="preferredInput">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Photo (optional)</label>
+                <input type="file" id="photoInput" accept="image/*">
+            </div>
+            <button class="btn btn-primary" id="submitBtn"><i class="fa-solid fa-paper-plane"></i> Submit Request</button>
+        </div>
+
+        <h4 class="section-title">Your Requests</h4>
+        <div id="requestList"></div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { requireActiveBuilding } from "./js/auth.js";
+        import { escapeHtml, renderLoading, renderEmpty, renderError, showToast, formatIST, dbErrorMessage } from "./js/utils.js";
+        import { initI18n } from "./js/i18n.js";
+
+        let buildingId = null;
+        let myId = null;
+        let categories = [];
+        let selectedCategoryId = null;
+        let myUnits = [];
+
+        async function loadCategories() {
+            const { data } = await supabase.from("service_categories").select("*").eq("building_id", buildingId).eq("active", true).order("sort_order");
+            categories = data ?? [];
+            document.getElementById("categoryGrid").innerHTML = categories.map((c) => `
+                <button type="button" class="cat-btn" data-id="${c.id}"><i class="fa-solid ${c.icon}"></i>${escapeHtml(c.name)}</button>
+            `).join("");
+        }
+
+        document.getElementById("categoryGrid").addEventListener("click", (e) => {
+            const btn = e.target.closest(".cat-btn");
+            if (!btn) return;
+            selectedCategoryId = btn.dataset.id;
+            document.querySelectorAll(".cat-btn").forEach((b) => b.classList.toggle("selected", b === btn));
+        });
+
+        async function loadMyUnits() {
+            const { data } = await supabase
+                .from("unit_members")
+                .select("units:unit_id (id, label, number)")
+                .eq("profile_id", myId);
+            myUnits = (data ?? []).map((r) => r.units).filter(Boolean);
+            if (myUnits.length > 1) {
+                document.getElementById("unitPickerGroup").style.display = "block";
+                document.getElementById("unitPicker").innerHTML = myUnits.map((u) => `<option value="${u.id}">${escapeHtml(u.label || u.number)}</option>`).join("");
+            }
+        }
+
+        document.getElementById("submitBtn").addEventListener("click", async () => {
+            const description = document.getElementById("descInput").value.trim();
+            if (!description) { showToast("Describe the issue.", "error"); return; }
+            if (!selectedCategoryId) { showToast("Pick a category.", "error"); return; }
+
+            const unitId = myUnits.length > 1 ? document.getElementById("unitPicker").value : (myUnits[0]?.id || null);
+            const preferred = document.getElementById("preferredInput").value;
+
+            const { data: request, error } = await supabase.from("service_requests").insert({
+                building_id: buildingId,
+                unit_id: unitId,
+                category_id: selectedCategoryId,
+                description,
+                priority: document.getElementById("priorityInput").value,
+                preferred_time: preferred ? new Date(preferred).toISOString() : null,
+                created_by: myId
+            }).select().single();
+
+            if (error) { showToast(dbErrorMessage(error), "error"); return; }
+
+            const photoFile = document.getElementById("photoInput").files[0];
+            if (photoFile) {
+                const photoPath = `${request.id}/${crypto.randomUUID()}.jpg`;
+                const { error: uploadErr } = await supabase.storage.from("service-photos").upload(photoPath, photoFile, { contentType: photoFile.type || "image/jpeg" });
+                if (!uploadErr) {
+                    await supabase.from("service_updates").insert({
+                        service_request_id: request.id, actor_id: myId, update_type: "comment",
+                        comment: "Photo attached with the original request.", photo_path: photoPath
+                    });
+                }
+            }
+
+            showToast("Request submitted.", "success");
+            document.getElementById("descInput").value = "";
+            document.getElementById("photoInput").value = "";
+            document.querySelectorAll(".cat-btn").forEach((b) => b.classList.remove("selected"));
+            selectedCategoryId = null;
+            loadRequests();
+        });
+
+        async function loadRequests() {
+            const container = document.getElementById("requestList");
+            renderLoading(container, 3);
+
+            const { data, error } = await supabase
+                .from("service_requests")
+                .select("id, ticket_seq, description, status, priority, created_at, service_categories:category_id (name, icon), units:unit_id (label, number)")
+                .eq("created_by", myId)
+                .order("created_at", { ascending: false });
+
+            if (error) { renderError(container, "Could not load your requests.", loadRequests); return; }
+            if (data.length === 0) { renderEmpty(container, "No requests submitted yet.", "fa-clipboard-list"); return; }
+
+            container.innerHTML = data.map((r) => `
+                <div class="card req-card" data-id="${r.id}">
+                    <div class="req-top">
+                        <div>
+                            <div class="req-ticket">SR-${String(r.ticket_seq).padStart(5, "0")} &middot; ${escapeHtml(r.service_categories?.name || "")}</div>
+                            <div class="req-desc">${escapeHtml(r.description)}</div>
+                        </div>
+                        <span class="badge badge-${r.status === "confirmed" ? "success" : r.status === "cancelled" ? "danger" : "pending"}">${escapeHtml(r.status)}</span>
+                    </div>
+                    <div class="req-meta">
+                        <span class="badge badge-info">${escapeHtml(r.priority)}</span>
+                        ${r.units ? `<span class="badge badge-info">${escapeHtml(r.units.label || r.units.number)}</span>` : ""}
+                        <span style="font-size:10px;color:var(--color-text-muted);align-self:center;">${formatIST(r.created_at)}</span>
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        document.getElementById("requestList").addEventListener("click", (e) => {
+            const card = e.target.closest(".req-card");
+            if (card) window.location.href = `service-details?id=${card.dataset.id}`;
+        });
+
+        async function init() {
+            await initI18n();
+            const ctx = await requireActiveBuilding();
+            if (!ctx) return;
+            buildingId = ctx.buildingId;
+            const { data: { user } } = await supabase.auth.getUser();
+            myId = user.id;
+
+            await loadCategories();
+            await loadMyUnits();
+            await loadRequests();
+        }
+
+        init();
+    </script>
+</body>
+</html>

@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vehicles</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/shared.css">
+
+    <style>
+        .header { justify-content: space-between; }
+        .add-icon-btn {
+            background: var(--color-primary);
+            color: #fff;
+            width: 34px; height: 34px;
+            border-radius: 50%;
+            border: none;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .vehicle-row {
+            padding: 14px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .vehicle-icon {
+            width: 40px; height: 40px;
+            background: var(--color-primary-light);
+            color: var(--color-primary);
+            border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 16px;
+            margin-right: 12px;
+        }
+        .vehicle-row-left { display: flex; align-items: center; }
+        .vehicle-model { font-size: 13px; font-weight: 700; }
+        .vehicle-meta { font-size: 11px; color: var(--color-text-muted); margin-top: 2px; }
+        .delete-vehicle-btn { background: none; border: none; color: var(--color-danger); font-size: 16px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <div class="header">
+            <div style="display:flex;align-items:center;gap:16px;">
+                <a href="#" id="backBtn" class="back-btn"><i class="fa-solid fa-arrow-left"></i></a>
+                <h2>Vehicles</h2>
+            </div>
+            <button class="add-icon-btn" id="addVehicleBtn" title="Add Vehicle"><i class="fa-solid fa-plus"></i></button>
+        </div>
+
+        <div id="vehicleList"></div>
+    </div>
+
+    <div class="modal-overlay" id="addVehicleModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Add Vehicle</h3>
+                <button class="close-btn" onclick="document.getElementById('addVehicleModal').classList.remove('active')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="addVehicleForm">
+                <div class="form-group" id="unitPickerGroup">
+                    <label>Unit</label>
+                    <select id="unitPicker" required></select>
+                </div>
+                <div class="form-group">
+                    <label>Type</label>
+                    <select id="vehicleType">
+                        <option value="car">Car</option>
+                        <option value="bike">Bike</option>
+                        <option value="other">Other</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Model</label>
+                    <input type="text" id="vehicleModel" placeholder="e.g. Tata Curvv">
+                </div>
+                <div class="form-group">
+                    <label>Plate Number</label>
+                    <input type="text" id="plateNumber" required placeholder="e.g. GJ 01 AB 1234">
+                </div>
+                <div class="form-group">
+                    <label>Parking Slot</label>
+                    <input type="text" id="parkingSlot" placeholder="e.g. Slot 12">
+                </div>
+                <button type="submit" class="btn btn-primary">Save</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { requireActiveBuilding } from "./js/auth.js";
+        import { escapeHtml, renderLoading, renderEmpty, renderError, showToast, dbErrorMessage } from "./js/utils.js";
+        import { initI18n } from "./js/i18n.js";
+
+        let buildingId = null;
+        let isAdmin = false;
+        let myUnits = [];
+
+        document.getElementById("backBtn").addEventListener("click", (e) => {
+            e.preventDefault();
+            history.back();
+        });
+
+        async function loadVehicles() {
+            const container = document.getElementById("vehicleList");
+            renderLoading(container);
+
+            const { data, error } = await supabase
+                .from("vehicles")
+                .select("id, vehicle_type, model, plate_number, parking_slot, profile_id, units:unit_id (label, number)")
+                .eq("building_id", buildingId)
+                .order("created_at", { ascending: false });
+
+            if (error) {
+                renderError(container, "Could not load vehicles.", loadVehicles);
+                return;
+            }
+
+            if (data.length === 0) {
+                renderEmpty(container, "No vehicles registered yet.", "fa-car");
+                return;
+            }
+
+            const { data: { user } } = await supabase.auth.getUser();
+            const icon = { car: "fa-car", bike: "fa-motorcycle", other: "fa-truck-pickup" };
+
+            container.innerHTML = data.map((v) => {
+                const canManage = isAdmin || v.profile_id === user.id;
+                return `
+                    <div class="card vehicle-row">
+                        <div class="vehicle-row-left">
+                            <div class="vehicle-icon"><i class="fa-solid ${icon[v.vehicle_type] || "fa-car"}"></i></div>
+                            <div>
+                                <div class="vehicle-model">${escapeHtml(v.model || v.vehicle_type)}</div>
+                                <div class="vehicle-meta">${escapeHtml(v.plate_number)} &middot; ${escapeHtml(v.units?.label || v.units?.number || "")}${v.parking_slot ? " &middot; " + escapeHtml(v.parking_slot) : ""}</div>
+                            </div>
+                        </div>
+                        ${canManage ? `<button class="delete-vehicle-btn" data-id="${v.id}"><i class="fa-solid fa-trash"></i></button>` : ""}
+                    </div>
+                `;
+            }).join("");
+        }
+
+        document.getElementById("vehicleList").addEventListener("click", async (e) => {
+            const btn = e.target.closest(".delete-vehicle-btn");
+            if (!btn) return;
+            if (!confirm("Remove this vehicle?")) return;
+            const { error } = await supabase.from("vehicles").delete().eq("id", btn.dataset.id);
+            if (error) { showToast(error.message, "error"); return; }
+            showToast("Vehicle removed.", "success");
+            loadVehicles();
+        });
+
+        async function loadMyUnitsForPicker() {
+            const picker = document.getElementById("unitPicker");
+            if (isAdmin) {
+                const { data } = await supabase.from("units").select("id, label, number").eq("building_id", buildingId).order("number");
+                myUnits = data ?? [];
+            } else {
+                const { data } = await supabase
+                    .from("unit_members")
+                    .select("units:unit_id (id, label, number)")
+                    .eq("profile_id", (await supabase.auth.getUser()).data.user.id);
+                myUnits = (data ?? []).map((r) => r.units).filter((u) => u);
+            }
+            picker.innerHTML = myUnits.map((u) => `<option value="${u.id}">${escapeHtml(u.label || u.number)}</option>`).join("")
+                || `<option value="">No unit linked to your account yet</option>`;
+        }
+
+        document.getElementById("addVehicleBtn").addEventListener("click", async () => {
+            await loadMyUnitsForPicker();
+            document.getElementById("addVehicleModal").classList.add("active");
+        });
+
+        document.getElementById("addVehicleForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const unitId = document.getElementById("unitPicker").value;
+            if (!unitId) { showToast("No unit available to register this vehicle under.", "error"); return; }
+
+            const { data: { user } } = await supabase.auth.getUser();
+
+            // When an admin registers a vehicle on someone else's behalf, attribute it
+            // to that unit's occupant (not the admin) so ownership stays correct for
+            // later features (parking, bills). Falls back to the admin if the unit has
+            // no linked resident yet.
+            let ownerProfileId = user.id;
+            if (isAdmin) {
+                const { data: occupant } = await supabase
+                    .from("unit_members")
+                    .select("profile_id")
+                    .eq("unit_id", unitId)
+                    .order("is_primary", { ascending: false })
+                    .limit(1)
+                    .maybeSingle();
+                if (occupant) ownerProfileId = occupant.profile_id;
+            }
+
+            const { error } = await supabase.from("vehicles").insert({
+                building_id: buildingId,
+                unit_id: unitId,
+                profile_id: ownerProfileId,
+                vehicle_type: document.getElementById("vehicleType").value,
+                model: document.getElementById("vehicleModel").value || null,
+                plate_number: document.getElementById("plateNumber").value,
+                parking_slot: document.getElementById("parkingSlot").value || null
+            });
+
+            if (error) { showToast(dbErrorMessage(error), "error"); return; }
+            document.getElementById("addVehicleModal").classList.remove("active");
+            document.getElementById("addVehicleForm").reset();
+            showToast("Vehicle added.", "success");
+            loadVehicles();
+        });
+
+        async function init() {
+            await initI18n();
+            const ctx = await requireActiveBuilding();
+            if (!ctx) return;
+            buildingId = ctx.buildingId;
+            isAdmin = ["admin", "committee", "super_admin"].includes(ctx.role);
+            await loadVehicles();
+        }
+
+        init();
+    </script>
+</body>
+</html>

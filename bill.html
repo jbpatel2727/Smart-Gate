@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maintenance Bills</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/shared.css">
+
+    <style>
+        .header { justify-content: space-between; }
+        .add-icon-btn { background: var(--color-primary); color: #fff; width: 34px; height: 34px; border-radius: 50%; border: none; font-size: 13px; cursor: pointer; }
+        .bill-card { padding: 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+        .bill-info h5 { font-size: 13px; font-weight: 700; }
+        .bill-info p { font-size: 11px; color: var(--color-text-muted); margin-top: 2px; }
+        .section-title { font-size: 15px; font-weight: 700; margin: 20px 0 12px; }
+        .qr-img { width: 160px; height: 160px; display: block; margin: 0 auto 10px auto; }
+        .confirm-row { padding: 12px 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+        .confirm-actions { display: flex; gap: 6px; }
+        .confirm-actions button { width: auto; padding: 6px 10px; font-size: 11px; }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <div class="header">
+            <div style="display:flex;align-items:center;gap:16px;">
+                <a href="society.html" class="back-btn"><i class="fa-solid fa-arrow-left"></i></a>
+                <h2>Maintenance Bills</h2>
+            </div>
+            <button class="add-icon-btn" id="addBillBtn" style="display:none;"><i class="fa-solid fa-plus"></i></button>
+        </div>
+
+        <div id="billList"></div>
+
+        <div id="adminSection" style="display:none;">
+            <h4 class="section-title">Pending Confirmations</h4>
+            <div id="pendingPayments"></div>
+        </div>
+    </div>
+
+    <!-- Bill detail / pay modal -->
+    <div class="modal-overlay" id="billModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Bill Details</h3>
+                <button class="close-btn" onclick="document.getElementById('billModal').classList.remove('active')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="billModalBody"></div>
+        </div>
+    </div>
+
+    <!-- Create bill modal (admin) -->
+    <div class="modal-overlay" id="createBillModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Create Bill</h3>
+                <button class="close-btn" onclick="document.getElementById('createBillModal').classList.remove('active')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="form-group">
+                <label>Unit</label>
+                <select id="billUnitPicker"><option value="__all__">All Units</option></select>
+            </div>
+            <div class="form-group"><label>Bill Type</label>
+                <select id="billType">
+                    <option value="maintenance">Maintenance</option>
+                    <option value="water">Water Bill</option>
+                    <option value="repair_fund">Repair Fund</option>
+                    <option value="other">Other</option>
+                </select>
+            </div>
+            <div class="form-group"><label>Period</label><input type="text" id="billPeriod" placeholder="e.g. November 2026" required></div>
+            <div style="display:flex;gap:10px;">
+                <div class="form-group" style="flex:1;"><label>Amount (₹)</label><input type="number" id="billAmount" required></div>
+                <div class="form-group" style="flex:1;"><label>Due Date</label><input type="date" id="billDueDate"></div>
+            </div>
+            <button class="btn btn-primary" id="saveBillBtn">Create</button>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { requireActiveBuilding } from "./js/auth.js";
+        import { escapeHtml, renderLoading, renderEmpty, renderError, showToast, formatIST } from "./js/utils.js";
+
+        let buildingId = null;
+        let myId = null;
+        let amAdmin = false;
+        let myUnitIds = [];
+        let buildingSettings = {};
+        let buildingName = "";
+
+        async function loadBills() {
+            const container = document.getElementById("billList");
+            renderLoading(container, 3);
+
+            let query = supabase
+                .from("bills")
+                .select("*, units:unit_id (label, number)")
+                .order("created_at", { ascending: false });
+            query = amAdmin ? query.eq("building_id", buildingId) : query.in("unit_id", myUnitIds);
+
+            const { data, error } = await query;
+            if (error) { renderError(container, "Could not load bills.", loadBills); return; }
+            if (data.length === 0) { renderEmpty(container, "No bills yet.", "fa-file-invoice-dollar"); return; }
+
+            container.innerHTML = data.map((b) => `
+                <div class="card bill-card" data-id="${b.id}">
+                    <div class="bill-info">
+                        <h5>${escapeHtml(b.units?.label || b.units?.number || "")} &middot; ${escapeHtml(b.period_label)}</h5>
+                        <p>${escapeHtml(b.bill_type)} &middot; ₹${b.amount}</p>
+                    </div>
+                    <span class="badge badge-${b.status === "paid" ? "success" : b.status === "awaiting_confirmation" ? "info" : "danger"}">${escapeHtml(b.status)}</span>
+                </div>
+            `).join("");
+        }
+
+        document.getElementById("billList").addEventListener("click", (e) => {
+            const card = e.target.closest(".bill-card");
+            if (card) openBillModal(card.dataset.id);
+        });
+
+        async function openBillModal(billId) {
+            const { data: bill } = await supabase.from("bills").select("*, units:unit_id (label, number)").eq("id", billId).maybeSingle();
+            if (!bill) return;
+            const body = document.getElementById("billModalBody");
+
+            if (bill.status === "paid") {
+                body.innerHTML = `
+                    <p style="font-size:13px;margin-bottom:14px;">${escapeHtml(bill.units?.label || bill.units?.number || "")} &middot; ${escapeHtml(bill.period_label)} &middot; ₹${bill.amount}</p>
+                    <button class="btn btn-primary" id="downloadReceiptBtn">Download Receipt (PDF)</button>
+                `;
+                document.getElementById("downloadReceiptBtn").addEventListener("click", () => downloadReceipt(bill));
+            } else if (bill.status === "awaiting_confirmation") {
+                body.innerHTML = `<p style="font-size:13px;text-align:center;padding:20px 0;"><i class="fa-solid fa-hourglass-half"></i> Awaiting treasurer confirmation.</p>`;
+            } else {
+                const upiLink = buildingSettings.upi_vpa
+                    ? `upi://pay?pa=${encodeURIComponent(buildingSettings.upi_vpa)}&pn=${encodeURIComponent(buildingSettings.upi_payee_name || buildingName)}&am=${bill.amount}&cu=INR&tn=${encodeURIComponent(bill.period_label)}`
+                    : null;
+                body.innerHTML = `
+                    <p style="font-size:13px;margin-bottom:10px;">${escapeHtml(bill.units?.label || bill.units?.number || "")} &middot; ${escapeHtml(bill.period_label)} &middot; <strong>₹${bill.amount}</strong></p>
+                    ${upiLink ? `<img class="qr-img" src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiLink)}" alt="UPI QR">` : `<p class="state-box">UPI not configured for this building yet.</p>`}
+                    <div class="form-group"><label>Transaction Reference</label><input type="text" id="txnRefInput" placeholder="UPI Ref / UTR number" required></div>
+                    <div class="form-group"><label>Payment Method</label>
+                        <select id="paymentMethodInput">
+                            <option value="upi">UPI</option>
+                            <option value="cash">Cash</option>
+                            <option value="cheque">Cheque</option>
+                            <option value="bank_transfer">Bank Transfer</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-primary" id="submitPaymentBtn">Submit for Confirmation</button>
+                `;
+                document.getElementById("submitPaymentBtn").addEventListener("click", () => submitPayment(bill));
+            }
+
+            document.getElementById("billModal").classList.add("active");
+        }
+
+        async function submitPayment(bill) {
+            const txnRef = document.getElementById("txnRefInput").value.trim();
+            if (!txnRef) { showToast("Enter the transaction reference.", "error"); return; }
+
+            const { error: payErr } = await supabase.from("payments").insert({
+                bill_id: bill.id, submitted_by: myId,
+                payment_method: document.getElementById("paymentMethodInput").value,
+                txn_reference: txnRef
+            });
+            if (payErr) { showToast(payErr.message, "error"); return; }
+
+            await supabase.from("bills").update({ status: "awaiting_confirmation" }).eq("id", bill.id);
+            document.getElementById("billModal").classList.remove("active");
+            showToast("Submitted — awaiting confirmation.", "success");
+            loadBills();
+        }
+
+        async function downloadReceipt(bill) {
+            const { jsPDF } = await import("https://esm.sh/jspdf@2.5.1");
+            const doc = new jsPDF();
+            doc.setFontSize(16);
+            doc.text(buildingName || "SmartGate", 20, 20);
+            doc.setFontSize(12);
+            doc.text("Payment Receipt", 20, 30);
+            doc.setFontSize(10);
+            doc.text(`Unit: ${bill.units?.label || bill.units?.number || ""}`, 20, 45);
+            doc.text(`Bill: ${bill.period_label} (${bill.bill_type})`, 20, 52);
+            doc.text(`Amount: Rs. ${bill.amount}`, 20, 59);
+            doc.text(`Status: PAID`, 20, 66);
+            doc.text(`Generated: ${new Date().toLocaleString("en-IN")}`, 20, 73);
+            doc.save(`receipt-${bill.period_label.replace(/\s+/g, "_")}.pdf`);
+        }
+
+        // ---------- Admin: create bills + confirm payments ----------
+        document.getElementById("addBillBtn").addEventListener("click", async () => {
+            const { data: units } = await supabase.from("units").select("id, label, number").eq("building_id", buildingId).order("number");
+            document.getElementById("billUnitPicker").innerHTML = `<option value="__all__">All Units</option>` +
+                (units ?? []).map((u) => `<option value="${u.id}">${escapeHtml(u.label || u.number)}</option>`).join("");
+            document.getElementById("createBillModal").classList.add("active");
+        });
+
+        document.getElementById("saveBillBtn").addEventListener("click", async () => {
+            const unitSel = document.getElementById("billUnitPicker").value;
+            const period = document.getElementById("billPeriod").value.trim();
+            const amount = document.getElementById("billAmount").value;
+            if (!period || !amount) { showToast("Fill in required fields.", "error"); return; }
+
+            const base = {
+                building_id: buildingId,
+                bill_type: document.getElementById("billType").value,
+                period_label: period,
+                amount,
+                due_date: document.getElementById("billDueDate").value || null,
+                created_by: myId
+            };
+
+            let rows;
+            if (unitSel === "__all__") {
+                const { data: units } = await supabase.from("units").select("id").eq("building_id", buildingId);
+                rows = (units ?? []).map((u) => ({ ...base, unit_id: u.id }));
+            } else {
+                rows = [{ ...base, unit_id: unitSel }];
+            }
+
+            const { error } = await supabase.from("bills").insert(rows);
+            if (error) { showToast(error.message, "error"); return; }
+            document.getElementById("createBillModal").classList.remove("active");
+            showToast(`${rows.length} bill(s) created.`, "success");
+            loadBills();
+        });
+
+        async function loadPendingPayments() {
+            const container = document.getElementById("pendingPayments");
+            const { data, error } = await supabase
+                .from("payments")
+                .select("*, bills:bill_id (period_label, amount, unit_id, units:unit_id (label, number)), submitter:submitted_by (full_name)")
+                .eq("status", "pending")
+                .order("submitted_at", { ascending: true });
+
+            if (error) { renderError(container, "Could not load pending payments.", loadPendingPayments); return; }
+            const mine = (data ?? []).filter((p) => p.bills);
+            if (mine.length === 0) { renderEmpty(container, "No pending confirmations.", "fa-circle-check"); return; }
+
+            container.innerHTML = mine.map((p) => `
+                <div class="card confirm-row" data-id="${p.id}" data-bill-id="${p.bill_id}">
+                    <div>
+                        <div style="font-size:12px;font-weight:700;">${escapeHtml(p.bills.units?.label || p.bills.units?.number || "")} &middot; ${escapeHtml(p.bills.period_label)} &middot; ₹${p.bills.amount}</div>
+                        <div style="font-size:10px;color:var(--color-text-muted);">${escapeHtml(p.submitter?.full_name || "")} &middot; Ref: ${escapeHtml(p.txn_reference || "")} &middot; ${formatIST(p.submitted_at)}</div>
+                    </div>
+                    <div class="confirm-actions">
+                        <button class="btn btn-approve confirm-pay-btn">Confirm</button>
+                        <button class="btn btn-reject reject-pay-btn">Reject</button>
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        document.getElementById("pendingPayments").addEventListener("click", async (e) => {
+            const row = e.target.closest(".confirm-row");
+            if (!row) return;
+            const confirm_ = !!e.target.closest(".confirm-pay-btn");
+            const reject = !!e.target.closest(".reject-pay-btn");
+            if (!confirm_ && !reject) return;
+
+            await supabase.from("payments").update({
+                status: confirm_ ? "confirmed" : "rejected", confirmed_by: myId, confirmed_at: new Date().toISOString()
+            }).eq("id", row.dataset.id);
+
+            await supabase.from("bills").update({ status: confirm_ ? "paid" : "unpaid" }).eq("id", row.dataset.billId);
+            showToast(confirm_ ? "Payment confirmed." : "Payment rejected.", "success");
+            loadPendingPayments();
+            loadBills();
+        });
+
+        async function init() {
+            const ctx = await requireActiveBuilding();
+            if (!ctx) return;
+            buildingId = ctx.buildingId;
+            amAdmin = ["admin", "committee", "super_admin"].includes(ctx.role);
+
+            const { data: { user } } = await supabase.auth.getUser();
+            myId = user.id;
+
+            const { data: building } = await supabase.from("buildings").select("name, settings").eq("id", buildingId).single();
+            buildingName = building?.name || "";
+            buildingSettings = building?.settings || {};
+
+            if (amAdmin) {
+                document.getElementById("addBillBtn").style.display = "flex";
+                document.getElementById("adminSection").style.display = "block";
+                await loadPendingPayments();
+            } else {
+                const { data: units } = await supabase.from("unit_members").select("unit_id").eq("profile_id", myId);
+                myUnitIds = (units ?? []).map((u) => u.unit_id);
+            }
+
+            await loadBills();
+        }
+
+        init();
+    </script>
+</body>
+</html>

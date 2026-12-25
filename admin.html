@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/shared.css">
+
+    <style>
+        .header { justify-content: space-between; }
+        .header-left { display: flex; align-items: center; gap: 16px; }
+        .logout-icon { background: none; border: none; color: var(--color-text-muted); font-size: 18px; cursor: pointer; }
+
+        .menu-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .menu-item {
+            background: #fff;
+            border: 1px solid var(--color-border);
+            border-radius: 14px;
+            padding: 14px 6px;
+            text-align: center;
+            text-decoration: none;
+            display: block;
+        }
+        .menu-icon {
+            width: 38px; height: 38px;
+            background: var(--color-primary-light);
+            color: var(--color-primary);
+            border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            margin: 0 auto 6px auto;
+            font-size: 15px;
+        }
+        .menu-item span { font-size: 11px; font-weight: 600; color: #334155; }
+
+        .section-title {
+            font-size: 15px;
+            font-weight: 700;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .approval-row {
+            padding: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+        .approval-name { font-size: 13px; font-weight: 700; }
+        .approval-meta { font-size: 11px; color: var(--color-text-muted); margin-top: 2px; }
+        .approval-actions { display: flex; gap: 8px; }
+        .approval-actions .btn { width: auto; padding: 8px 12px; font-size: 12px; }
+
+        .coming-soon {
+            font-size: 11px;
+            color: var(--color-text-muted);
+            text-align: center;
+            margin-top: 8px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <div class="header">
+            <div class="header-left">
+                <a href="index.html" class="back-btn"><i class="fa-solid fa-arrow-left"></i></a>
+                <h2 id="buildingName">Admin Dashboard</h2>
+            </div>
+            <button class="logout-icon" id="logoutBtn" title="Log out"><i class="fa-solid fa-right-from-bracket"></i></button>
+        </div>
+
+        <div class="menu-grid">
+            <a href="member.html" class="menu-item">
+                <div class="menu-icon"><i class="fa-solid fa-users"></i></div>
+                <span>Members</span>
+            </a>
+            <a href="wings.html" class="menu-item">
+                <div class="menu-icon"><i class="fa-solid fa-building"></i></div>
+                <span>Wings / Units</span>
+            </a>
+            <a href="vehicle.html" class="menu-item">
+                <div class="menu-icon"><i class="fa-solid fa-car"></i></div>
+                <span>Vehicles</span>
+            </a>
+            <a href="service.html" class="menu-item">
+                <div class="menu-icon"><i class="fa-solid fa-screwdriver-wrench"></i></div>
+                <span>Service Requests</span>
+            </a>
+            <a href="notification.html" class="menu-item">
+                <div class="menu-icon"><i class="fa-solid fa-bullhorn"></i></div>
+                <span>Notices</span>
+            </a>
+            <a href="bill.html" class="menu-item">
+                <div class="menu-icon"><i class="fa-solid fa-file-invoice-dollar"></i></div>
+                <span>Bills</span>
+            </a>
+            <a href="event.html" class="menu-item">
+                <div class="menu-icon"><i class="fa-solid fa-calendar-days"></i></div>
+                <span>Events</span>
+            </a>
+            <a href="forum.html" class="menu-item">
+                <div class="menu-icon"><i class="fa-solid fa-comments"></i></div>
+                <span>Forum</span>
+            </a>
+            <a href="reports.html" class="menu-item">
+                <div class="menu-icon"><i class="fa-solid fa-chart-column"></i></div>
+                <span>Reports</span>
+            </a>
+            <a href="audit-log.html" class="menu-item">
+                <div class="menu-icon"><i class="fa-solid fa-list-check"></i></div>
+                <span>Audit Log</span>
+            </a>
+        </div>
+
+        <div class="card" id="inviteCodeCard" style="padding:14px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+            <div>
+                <div style="font-size:11px;color:var(--color-text-muted);font-weight:600;">INVITE CODE</div>
+                <div id="inviteCodeText" style="font-size:18px;font-weight:800;letter-spacing:2px;">----</div>
+            </div>
+            <div style="display:flex;gap:8px;">
+                <button class="btn" id="copyInviteCodeBtn" style="width:auto;padding:8px 12px;font-size:12px;"><i class="fa-solid fa-copy"></i></button>
+                <button class="btn" id="regenInviteCodeBtn" style="width:auto;padding:8px 12px;font-size:12px;"><i class="fa-solid fa-rotate"></i></button>
+            </div>
+        </div>
+
+        <h4 class="section-title" style="justify-content:space-between;">
+            <span><i class="fa-solid fa-user-clock"></i> Pending Approvals (<span id="pendingCount">0</span>)</span>
+            <button class="btn btn-primary" id="openAddMemberBtn" style="width:auto;padding:8px 14px;font-size:12px;"><i class="fa-solid fa-user-plus"></i> Add Member</button>
+        </h4>
+        <div id="pendingList"></div>
+    </div>
+
+    <!-- Add member by phone modal -->
+    <div class="modal-overlay" id="addMemberModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Add Member</h3>
+                <button class="close-btn" id="closeAddMemberModal"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="form-group">
+                <label>Mobile Number</label>
+                <input type="tel" id="addMemberPhone" maxlength="10" inputmode="numeric" placeholder="10-digit mobile number">
+            </div>
+            <div class="form-group">
+                <label>Full Name (optional)</label>
+                <input type="text" id="addMemberName" placeholder="Full name">
+            </div>
+            <div class="form-group">
+                <label>Role</label>
+                <select id="addMemberRole">
+                    <option value="tenant">Tenant</option>
+                    <option value="landlord">Owner</option>
+                    <option value="staff">Staff</option>
+                    <option value="guard">Guard</option>
+                    <option value="vendor">Vendor</option>
+                    <option value="committee">Committee</option>
+                    <option value="admin">Admin</option>
+                </select>
+            </div>
+            <button class="btn btn-primary" id="submitAddMemberBtn">Add Member</button>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { requireActiveBuilding, logout } from "./js/auth.js";
+        import { renderLoading, renderEmpty, renderError, showToast, formatIST } from "./js/utils.js";
+        import { roleLabel } from "./js/role-labels.js";
+
+        document.getElementById("logoutBtn").addEventListener("click", logout);
+
+        let buildingId = null;
+        let buildingType = "residential";
+
+        async function loadBuildingName() {
+            const { data } = await supabase.from("buildings").select("name, type, join_code").eq("id", buildingId).single();
+            if (data) {
+                document.getElementById("buildingName").textContent = data.name;
+                document.getElementById("inviteCodeText").textContent = data.join_code;
+                buildingType = data.type;
+            }
+        }
+
+        function randomJoinCode() {
+            return Array.from(crypto.getRandomValues(new Uint8Array(8)))
+                .map((b) => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b % 32])
+                .join("");
+        }
+
+        document.getElementById("copyInviteCodeBtn").addEventListener("click", async () => {
+            const code = document.getElementById("inviteCodeText").textContent;
+            await navigator.clipboard.writeText(code);
+            showToast("Invite code copied.", "success");
+        });
+
+        document.getElementById("regenInviteCodeBtn").addEventListener("click", async () => {
+            const newCode = randomJoinCode();
+            const { error } = await supabase.from("buildings").update({ join_code: newCode }).eq("id", buildingId);
+            if (error) { showToast(error.message, "error"); return; }
+            document.getElementById("inviteCodeText").textContent = newCode;
+            showToast("Invite code regenerated — the old code no longer works.", "success");
+        });
+
+        // ---------- Add member by phone ----------
+        document.getElementById("openAddMemberBtn").addEventListener("click", () => {
+            document.getElementById("addMemberPhone").value = "";
+            document.getElementById("addMemberName").value = "";
+            document.getElementById("addMemberRole").value = "tenant";
+            document.getElementById("addMemberModal").classList.add("active");
+        });
+        document.getElementById("closeAddMemberModal").addEventListener("click", () => {
+            document.getElementById("addMemberModal").classList.remove("active");
+        });
+        document.getElementById("submitAddMemberBtn").addEventListener("click", async () => {
+            const phone = document.getElementById("addMemberPhone").value.trim();
+            const full_name = document.getElementById("addMemberName").value.trim() || undefined;
+            const role = document.getElementById("addMemberRole").value;
+            if (!phone) { showToast("Enter a mobile number.", "error"); return; }
+            const btn = document.getElementById("submitAddMemberBtn");
+            btn.disabled = true;
+            try {
+                const { data, error } = await supabase.functions.invoke("admin-add-member", {
+                    body: { building_id: buildingId, phone, full_name, role }
+                });
+                if (error) throw error;
+                if (data?.error) throw new Error(data.error);
+                document.getElementById("addMemberModal").classList.remove("active");
+                showToast(`Added as ${role}.`, "success");
+            } catch (err) {
+                showToast(err.message || "Could not add member.", "error");
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        async function loadPending() {
+            const container = document.getElementById("pendingList");
+            renderLoading(container);
+            const { data, error } = await supabase
+                .from("building_members")
+                .select("id, role, created_at, profiles:profile_id (id, full_name, phone)")
+                .eq("building_id", buildingId)
+                .eq("status", "pending")
+                .order("created_at", { ascending: true });
+
+            if (error) {
+                renderError(container, "Could not load pending approvals.", loadPending);
+                return;
+            }
+
+            document.getElementById("pendingCount").textContent = data.length;
+
+            if (data.length === 0) {
+                renderEmpty(container, "No pending approval requests.", "fa-circle-check");
+                return;
+            }
+
+            container.innerHTML = data.map((row) => `
+                <div class="card approval-row" data-id="${row.id}">
+                    <div>
+                        <div class="approval-name">${row.profiles?.full_name || row.profiles?.phone || "Unknown"}</div>
+                        <div class="approval-meta">${row.profiles?.phone ?? ""} &middot; requested ${roleLabel(row.role, buildingType)} &middot; ${formatIST(row.created_at)}</div>
+                    </div>
+                    <div class="approval-actions">
+                        <button class="btn btn-approve approve-btn"><i class="fa-solid fa-check"></i></button>
+                        <button class="btn btn-reject reject-btn"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        document.getElementById("pendingList").addEventListener("click", async (e) => {
+            const row = e.target.closest(".approval-row");
+            if (!row) return;
+            const id = row.dataset.id;
+            const approve = !!e.target.closest(".approve-btn");
+            const reject = !!e.target.closest(".reject-btn");
+            if (!approve && !reject) return;
+
+            const { data: { user } } = await supabase.auth.getUser();
+            const { error } = await supabase
+                .from("building_members")
+                .update({
+                    status: approve ? "approved" : "rejected",
+                    approved_by: user.id,
+                    approved_at: new Date().toISOString()
+                })
+                .eq("id", id);
+
+            if (error) {
+                showToast(error.message || "Could not update request.", "error");
+                return;
+            }
+            showToast(approve ? "Member approved." : "Request rejected.", "success");
+            loadPending();
+        });
+
+        async function init() {
+            const ctx = await requireActiveBuilding();
+            if (!ctx) return;
+            buildingId = ctx.buildingId;
+            await loadBuildingName();
+            await loadPending();
+        }
+
+        init();
+    </script>
+</body>
+</html>

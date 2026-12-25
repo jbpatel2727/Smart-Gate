@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Society Visitors</title>
+    
+    <!-- Google Fonts & FontAwesome Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Poppins', sans-serif;
+        }
+
+        body {
+            background-color: #f8fafc;
+            color: #1e293b;
+            display: flex;
+            justify-content: center;
+        }
+
+        .profile-container {
+            width: 100%;
+            max-width: 480px;
+            background-color: #f8fafc;
+            min-height: 100vh;
+            padding: 16px;
+            padding-bottom: 24px;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 20px;
+            padding-top: 8px;
+        }
+
+        .back-btn {
+            text-decoration: none;
+            color: #0f172a;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+        }
+
+        .header h2 {
+            font-size: 20px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        /* Card Styles */
+        .ad-banner-card, .tabs-filter-card, .content-card, .approval-card {
+            background-color: #ffffff !important;
+            border: 1px solid #e2e8f0 !important;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            border-radius: 16px;
+        }
+
+        /* Ad Banner Container Styling */
+        .ad-banner-card {
+            padding: 14px;
+            margin-bottom: 20px;
+            display: flex;
+            gap: 14px;
+            align-items: center;
+            text-decoration: none;
+            transition: all 0.2s ease-in-out;
+        }
+
+        .ad-banner-card:hover {
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+            border-color: #cbd5e1 !important;
+        }
+
+        .ad-img {
+            width: 90px;
+            height: 70px;
+            border-radius: 10px;
+            object-fit: cover;
+        }
+
+        .ad-content h3 {
+            font-size: 15px;
+            font-weight: 700;
+            color: #0f172a;
+            margin-bottom: 3px;
+        }
+
+        .ad-content p {
+            font-size: 12px;
+            color: #64748b;
+            margin-bottom: 6px;
+        }
+
+        .ad-link-text {
+            font-size: 12px;
+            font-weight: 600;
+            color: #ff7e00;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        /* Visitor Approval Card */
+        .approval-card {
+            padding: 16px;
+            margin-bottom: 20px;
+            border-left: 4px solid #ff7e00 !important;
+        }
+
+        .approval-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .approval-header h4 {
+            font-size: 14px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        .badge-pending {
+            background-color: #fff7ed;
+            color: #ff7e00;
+            font-size: 11px;
+            font-weight: 600;
+            padding: 4px 8px;
+            border-radius: 6px;
+            border: 1px solid #ffdebe;
+        }
+
+        .approval-body {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .visitor-approval-avatar {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid #e2e8f0;
+        }
+
+        .approval-info h5 {
+            font-size: 14px;
+            font-weight: 700;
+            color: #0f172a;
+            margin-bottom: 2px;
+        }
+
+        .approval-info p {
+            font-size: 12px;
+            color: #64748b;
+        }
+
+        .approval-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn-approve, .btn-reject {
+            flex: 1;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
+
+        .btn-approve {
+            background-color: #f0fdf4;
+            color: #16a34a;
+            border: 1px solid #dcfce7;
+        }
+
+        .btn-approve:hover {
+            background-color: #16a34a;
+            color: #ffffff;
+        }
+
+        .btn-reject {
+            background-color: #fef2f2;
+            color: #dc2626;
+            border: 1px solid #fee2e2;
+        }
+
+        .btn-reject:hover {
+            background-color: #dc2626;
+            color: #ffffff;
+        }
+
+        /* Tabs and Filter Section */
+        .tabs-filter-card {
+            padding: 10px 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .tabs-container {
+            display: flex;
+            gap: 6px;
+            overflow-x: auto;
+            scrollbar-width: none;
+        }
+
+        .tabs-container::-webkit-scrollbar {
+            display: none;
+        }
+
+        .tab-btn {
+            background: none;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            color: #64748b;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .tab-btn.active {
+            background-color: #ff7e00;
+            color: #ffffff;
+            box-shadow: 0 2px 8px rgba(255, 126, 0, 0.25);
+        }
+
+        .right-action-buttons {
+            display: flex;
+            gap: 6px;
+            flex-shrink: 0;
+            margin-left: 8px;
+        }
+
+        .filter-icon-btn {
+            background: #fff7ed;
+            border: 1px solid #ff7e00;
+            color: #ff7e00;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .filter-icon-btn:hover {
+            background-color: #ff7e00;
+            color: #ffffff;
+        }
+
+        /* Visitor Content List Area */
+        .block-content-area {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .content-card {
+            padding: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.2s ease-in-out;
+            cursor: pointer;
+        }
+
+        .content-card:hover {
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+            border-color: #cbd5e1 !important;
+        }
+
+        .member-profile-info {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .member-avatar {
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid #e2e8f0;
+        }
+
+        .resident-info h4 {
+            font-size: 14px;
+            font-weight: 700;
+            color: #0f172a;
+            margin-bottom: 2px;
+        }
+
+        .resident-info p {
+            font-size: 12px;
+            color: #64748b;
+            font-weight: 500;
+        }
+
+        .visitor-meta {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+            margin-top: 3px;
+            flex-wrap: wrap;
+        }
+
+        .type-badge {
+            background-color: #f1f5f9;
+            color: #475569;
+            font-size: 10px;
+            font-weight: 600;
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+        .status-tag {
+            font-size: 10px;
+            font-weight: 600;
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+        .status-tag.upcoming {
+            background-color: #eff6ff;
+            color: #2563eb;
+        }
+
+        .status-tag.past {
+            background-color: #fdf2f8;
+            color: #db2777;
+        }
+
+        .time-info {
+            font-size: 10px;
+            color: #64748b;
+            margin-top: 2px;
+            display: flex;
+            gap: 6px;
+        }
+
+        /* Action Icons (Call & Message) */
+        .action-icons {
+            display: flex;
+            gap: 8px;
+        }
+
+        .action-icon-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.2s ease;
+        }
+
+        .call-btn {
+            background-color: #f0fdf4;
+            color: #16a34a;
+            border: 1px solid #dcfce7;
+        }
+
+        .call-btn:hover {
+            background-color: #16a34a;
+            color: #ffffff;
+        }
+
+        .msg-btn {
+            background-color: #fff7ed;
+            color: #ff7e00;
+            border: 1px solid #ffdebe;
+        }
+
+        .msg-btn:hover {
+            background-color: #ff7e00;
+            color: #ffffff;
+        }
+
+        /* Modal Styles */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: none;
+            justify-content: center;
+            align-items: flex-end;
+            z-index: 1000;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal-content {
+            width: 100%;
+            max-width: 480px;
+            background-color: #ffffff;
+            border-top-left-radius: 24px;
+            border-top-right-radius: 24px;
+            padding: 20px;
+            animation: slideUp 0.3s ease;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .modal-header h3 {
+            font-size: 18px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            font-size: 18px;
+            color: #64748b;
+            cursor: pointer;
+        }
+
+        .filter-options {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .filter-option-item {
+            padding: 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            background-color: #f8fafc;
+            transition: all 0.2s;
+        }
+
+        .filter-option-item:hover {
+            border-color: #ff7e00;
+            color: #ff7e00;
+            background-color: #fff7ed;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        .form-group label {
+            font-size: 12px;
+            font-weight: 600;
+            color: #64748b;
+            margin-bottom: 4px;
+            display: block;
+        }
+
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            font-size: 14px;
+            background: #fff;
+            color: #0f172a;
+            outline: none;
+        }
+
+        .form-group input:focus, .form-group select:focus {
+            border-color: #ff7e00;
+        }
+
+        .submit-btn {
+            width: 100%;
+            padding: 12px;
+            background: #ff7e00;
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-top: 6px;
+            transition: background 0.2s;
+        }
+
+        .submit-btn:hover {
+            background: #e67100;
+        }
+
+        /* Visitor Detail Popup Specific Styles */
+        .detail-card-body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .detail-avatar {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 3px solid #ffdebe;
+        }
+
+        .detail-info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            width: 100%;
+            background: #f8fafc;
+            padding: 12px;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            text-align: left;
+            margin-bottom: 16px;
+        }
+
+        .detail-item label {
+            font-size: 10px;
+            color: #64748b;
+            font-weight: 600;
+            display: block;
+        }
+
+        .detail-item span {
+            font-size: 13px;
+            color: #0f172a;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="profile-container">
+        
+        <!-- Header -->
+        <div class="header">
+            <a href="index.html" class="back-btn"><i class="fa-solid fa-arrow-left"></i></a>
+            <h2>Society Visitors</h2>
+        </div>
+
+        <!-- Ads / Image Container Card -->
+        <a href="https://oowapp.in" target="_blank" class="ad-banner-card">
+            <img src="https://images.unsplash.com/photo-1557804506-669a67965ba0?auto=format&fit=crop&q=80&w=300" alt="Special Offer" class="ad-img">
+            <div class="ad-content">
+                <h3>Special Society Offer!</h3>
+                <p>Get exclusive discounts on digital services & community tools.</p>
+                <span class="ad-link-text">Learn More <i class="fa-solid fa-arrow-right text-xs"></i></span>
+            </div>
+        </a>
+
+        <!-- Visitor Approval Card -->
+        <div class="approval-card" id="approvalCard">
+            <div class="approval-header">
+                <h4>Visitor Approval Request</h4>
+                <span class="badge-pending">Pending</span>
+            </div>
+            <div class="approval-body">
+                <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=200" alt="Visitor" class="visitor-approval-avatar">
+                <div class="approval-info">
+                    <h5>Ramesh S. Shah</h5>
+                    <p>Block A • 102 • Delivery Executive</p>
+                </div>
+            </div>
+            <div class="approval-actions">
+                <button class="btn-approve" onclick="handleApproval('Approved')"><i class="fa-solid fa-check"></i> Approve</button>
+                <button class="btn-reject" onclick="handleApproval('Rejected')"><i class="fa-solid fa-xmark"></i> Reject</button>
+            </div>
+        </div>
+
+        <!-- Tabs & Filter / Add Action Section -->
+        <div class="tabs-filter-card">
+            <div class="tabs-container">
+                <button class="tab-btn active" onclick="filterByTab(this, 'All')">All Visitor</button>
+                <button class="tab-btn" onclick="filterByTab(this, 'Upcoming')">Upcoming</button>
+                <button class="tab-btn" onclick="filterByTab(this, 'Past')">Past Visitor</button>
+            </div>
+            <div class="right-action-buttons">
+                <button class="filter-icon-btn" onclick="openAddModal()" title="Add Pre-approved Visitor">
+                    <i class="fa-solid fa-plus"></i>
+                </button>
+                <button class="filter-icon-btn" onclick="openFilterModal()" title="Filter">
+                    <i class="fa-solid fa-filter"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Dynamic Visitor Content Area -->
+        <div class="block-content-area" id="blockContentContainer">
+            <!-- Rendered dynamically via JavaScript -->
+        </div>
+
+    </div>
+
+    <!-- Filter Modal -->
+    <div class="modal-overlay" id="filterModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Filter By Status</h3>
+                <button class="close-btn" onclick="closeFilterModal()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="filter-options">
+                <div class="filter-option-item" onclick="applyBlockFilter('All')">All Visitors</div>
+                <div class="filter-option-item" onclick="applyBlockFilter('Upcoming')">Upcoming Visitors</div>
+                <div class="filter-option-item" onclick="applyBlockFilter('Past')">Past Visitors</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Pre-approved Visitor Modal -->
+    <div class="modal-overlay" id="addVisitorModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Pre-approve Visitor</h3>
+                <button class="close-btn" onclick="closeAddModal()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form id="addVisitorForm" onsubmit="addNewVisitor(event)">
+                <div class="form-group">
+                    <label>Visitor Name</label>
+                    <input type="text" id="newName" required placeholder="Enter visitor name">
+                </div>
+                <div class="form-group">
+                    <label>Visitor Type</label>
+                    <select id="newType">
+                        <option value="Guest">Guest</option>
+                        <option value="Delivery">Delivery</option>
+                        <option value="Cab">Cab</option>
+                        <option value="Maintenance">Maintenance</option>
+                    </select>
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <div class="form-group" style="flex: 1;">
+                        <label>Block</label>
+                        <select id="newBlock">
+                            <option value="Block A">Block A</option>
+                            <option value="Block B">Block B</option>
+                            <option value="Block C">Block C</option>
+                            <option value="Block D">Block D</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="flex: 1;">
+                        <label>Flat No</label>
+                        <input type="text" id="newFlat" required placeholder="e.g. 101">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Phone Number</label>
+                    <input type="tel" id="newPhone" required placeholder="Mobile number">
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <div class="form-group" style="flex: 1;">
+                        <label>Entry Date & Time</label>
+                        <input type="datetime-local" id="newEntry" required>
+                    </div>
+                    <div class="form-group" style="flex: 1;">
+                        <label>Exit Date & Time</label>
+                        <input type="datetime-local" id="newExit" required>
+                    </div>
+                </div>
+                <button type="submit" class="submit-btn">Save Visitor</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Visitor Details Popup Modal -->
+    <div class="modal-overlay" id="visitorDetailModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Visitor Details</h3>
+                <button class="close-btn" onclick="closeDetailModal()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="detail-card-body" id="detailModalBody">
+                <!-- Dynamically populated via JS -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const allVisitors = [
+            { 
+                name: 'Jayeshkumar Patel', 
+                type: 'Guest', 
+                status: 'Upcoming', 
+                block: 'Block A', 
+                flat: '101', 
+                phone: '9876543210', 
+                entry: '2026-10-05 10:00 AM', 
+                exit: '2026-10-05 01:00 PM', 
+                img: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=200' 
+            },
+            { 
+                name: 'Ramesh S. Shah', 
+                type: 'Delivery', 
+                status: 'Past', 
+                block: 'Block A', 
+                flat: '102', 
+                phone: '9876543211', 
+                entry: '2026-10-04 11:30 AM', 
+                exit: '2026-10-04 11:45 AM', 
+                img: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&q=80&w=200' 
+            },
+            { 
+                name: 'Kiritbhai Modi', 
+                type: 'Cab', 
+                status: 'Upcoming', 
+                block: 'Block B', 
+                flat: '201', 
+                phone: '9876543212', 
+                entry: '2026-10-05 08:30 AM', 
+                exit: '2026-10-05 09:00 AM', 
+                img: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&q=80&w=200' 
+            },
+            { 
+                name: 'Sanjay Prajapati', 
+                type: 'Guest', 
+                status: 'Past', 
+                block: 'Block B', 
+                flat: '202', 
+                phone: '9876543213', 
+                entry: '2026-10-03 04:00 PM', 
+                exit: '2026-10-03 07:00 PM', 
+                img: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&q=80&w=200' 
+            },
+            { 
+                name: 'Mahesh Dave', 
+                type: 'Maintenance', 
+                status: 'Upcoming', 
+                block: 'Block C', 
+                flat: '301', 
+                phone: '9876543214', 
+                entry: '2026-10-06 02:00 PM', 
+                exit: '2026-10-06 04:00 PM', 
+                img: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&q=80&w=200' 
+            },
+            { 
+                name: 'Pankaj Joshi', 
+                type: 'Delivery', 
+                status: 'Past', 
+                block: 'Block C', 
+                flat: '302', 
+                phone: '9876543215', 
+                entry: '2026-10-02 01:15 PM', 
+                exit: '2026-10-02 01:30 PM', 
+                img: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&q=80&w=200' 
+            }
+        ];
+
+        let currentFilter = 'All';
+
+        function renderMembers(filterStatus) {
+            currentFilter = filterStatus;
+            const container = document.getElementById('blockContentContainer');
+            const filteredItems = (filterStatus === 'All') 
+                ? allVisitors 
+                : allVisitors.filter(item => item.status === filterStatus);
+            
+            if (filteredItems.length === 0) {
+                container.innerHTML = `<p style="text-align: center; color: #64748b; font-size: 13px; padding: 20px;">No visitors found.</p>`;
+                return;
+            }
+
+            container.innerHTML = filteredItems.map((item, index) => `
+                <div class="content-card" onclick="openDetailModal(${index})">
+                    <div class="member-profile-info">
+                        <img src="${item.img}" alt="${item.name}" class="member-avatar">
+                        <div class="resident-info">
+                            <h4>${item.name}</h4>
+                            <p>${item.block} • ${item.flat}</p>
+                            <div class="visitor-meta">
+                                <span class="type-badge">${item.type}</span>
+                                <span class="status-tag ${item.status.toLowerCase()}">${item.status}</span>
+                            </div>
+                            <div class="time-info">
+                                <span><i class="fa-regular fa-clock"></i> In: ${item.entry}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="action-icons" onclick="event.stopPropagation()">
+                        <a href="tel:${item.phone}" class="action-icon-btn call-btn" title="Call">
+                            <i class="fa-solid fa-phone"></i>
+                        </a>
+                        <a href="https://wa.me/${item.phone}" target="_blank" class="action-icon-btn msg-btn" title="Message">
+                            <i class="fa-solid fa-comment-dots"></i>
+                        </a>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function filterByTab(btn, statusName) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            renderMembers(statusName);
+        }
+
+        function openFilterModal() {
+            document.getElementById('filterModal').classList.add('active');
+        }
+
+        function closeFilterModal() {
+            document.getElementById('filterModal').classList.remove('active');
+        }
+
+        function openAddModal() {
+            document.getElementById('addVisitorModal').classList.add('active');
+        }
+
+        function closeAddModal() {
+            document.getElementById('addVisitorModal').classList.remove('active');
+        }
+
+        function openDetailModal(index) {
+            const visitor = allVisitors[index];
+            const modalBody = document.getElementById('detailModalBody');
+            
+            modalBody.innerHTML = `
+                <img src="${visitor.img}" alt="${visitor.name}" class="detail-avatar">
+                <h4 style="font-size: 16px; font-weight: 700; color: #0f172a;">${visitor.name}</h4>
+                <p style="font-size: 12px; color: #64748b; margin-top: -8px;">${visitor.block} • ${visitor.flat}</p>
+                
+                <div class="detail-info-grid">
+                    <div class="detail-item">
+                        <label>Visitor Type</label>
+                        <span>${visitor.type}</span>
+                    </div>
+                    <div class="detail-item">
+                        <label>Status</label>
+                        <span style="color: ${visitor.status === 'Upcoming' ? '#2563eb' : '#db2777'};">${visitor.status}</span>
+                    </div>
+                    <div class="detail-item">
+                        <label>Entry Date & Time</label>
+                        <span>${visitor.entry}</span>
+                    </div>
+                    <div class="detail-item">
+                        <label>Exit Date & Time</label>
+                        <span>${visitor.exit}</span>
+                    </div>
+                    <div class="detail-item" style="grid-column: span 2;">
+                        <label>Phone Number</label>
+                        <span>${visitor.phone}</span>
+                    </div>
+                </div>
+
+                <div style="display: flex; gap: 10px; width: 100%;">
+                    <a href="tel:${visitor.phone}" class="submit-btn" style="text-decoration: none; text-align: center; background: #16a34a;"><i class="fa-solid fa-phone"></i> Call Visitor</a>
+                    <a href="https://wa.me/${visitor.phone}" target="_blank" class="submit-btn" style="text-decoration: none; text-align: center; background: #ff7e00;"><i class="fa-solid fa-comment-dots"></i> WhatsApp</a>
+                </div>
+            `;
+            
+            document.getElementById('visitorDetailModal').classList.add('active');
+        }
+
+        function closeDetailModal() {
+            document.getElementById('visitorDetailModal').classList.remove('active');
+        }
+
+        function addNewVisitor(event) {
+            event.preventDefault();
+            const name = document.getElementById('newName').value;
+            const type = document.getElementById('newType').value;
+            const block = document.getElementById('newBlock').value;
+            const flat = document.getElementById('newFlat').value;
+            const phone = document.getElementById('newPhone').value;
+            const entryVal = document.getElementById('newEntry').value;
+            const exitVal = document.getElementById('newExit').value;
+
+            const newVisitor = {
+                name: name,
+                type: type,
+                status: 'Upcoming',
+                block: block,
+                flat: flat,
+                phone: phone,
+                entry: entryVal ? entryVal.replace('T', ' ') : '2026-10-05 10:00 AM',
+                exit: exitVal ? exitVal.replace('T', ' ') : '2026-10-05 11:00 AM',
+                img: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&q=80&w=200'
+            };
+
+            allVisitors.unshift(newVisitor);
+            renderMembers(currentFilter);
+            closeAddModal();
+            document.getElementById('addVisitorForm').reset();
+            alert('Pre-approved visitor added successfully!');
+        }
+
+        function applyBlockFilter(statusName) {
+            document.querySelectorAll('.tab-btn').forEach(b => {
+                if (b.innerText.includes(statusName) || (statusName === 'All' && b.innerText === 'All Visitor')) {
+                    b.classList.add('active');
+                } else {
+                    b.classList.remove('active');
+                }
+            });
+            renderMembers(statusName);
+            closeFilterModal();
+        }
+
+        function handleApproval(actionType) {
+            const card = document.getElementById('approvalCard');
+            card.style.transition = 'all 0.3s ease';
+            card.style.opacity = '0';
+            card.style.transform = 'scale(0.95)';
+            setTimeout(() => {
+                card.style.display = 'none';
+            }, 300);
+            
+            if(actionType === 'Approved') {
+                alert('Visitor request approved successfully!');
+            } else {
+                alert('Visitor request rejected!');
+            }
+        }
+
+        // Initial load displaying all visitors
+        renderMembers('All');
+    </script>
+</body>
+</html>

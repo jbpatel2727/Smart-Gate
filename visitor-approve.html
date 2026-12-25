@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visitor at Gate</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/shared.css">
+
+    <style>
+        body { background: #0f172a; }
+        .app-shell { background: #0f172a; color: #fff; display: flex; flex-direction: column; min-height: 100vh; }
+        .ring-tag { text-align: center; color: #ff7e00; font-weight: 700; font-size: 13px; letter-spacing: 1px; margin-bottom: 10px; }
+        .visitor-photo { width: 100%; max-width: 280px; aspect-ratio: 3/4; object-fit: cover; border-radius: 20px; margin: 0 auto 16px auto; display: block; border: 3px solid #334155; }
+        .visitor-name { text-align: center; font-size: 20px; font-weight: 700; }
+        .visitor-meta { text-align: center; font-size: 13px; color: #94a3b8; margin-top: 6px; }
+        .visitor-purpose { text-align: center; font-size: 13px; color: #cbd5e1; margin-top: 10px; background: #1e293b; padding: 10px; border-radius: 12px; }
+        .action-stack { margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding-top: 20px; }
+        .action-stack .btn { padding: 16px; font-size: 15px; }
+        .secondary-row { display: flex; gap: 10px; }
+        .secondary-row .btn { flex: 1; background: #1e293b; color: #fff; }
+        .already-handled { text-align: center; padding: 40px 20px; }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <div id="content">
+            <p class="state-box"><i class="fa-solid fa-circle-notch fa-spin"></i> Loading...</p>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { requireSession } from "./js/auth.js";
+        import { escapeHtml, telLink, showToast, formatIST } from "./js/utils.js";
+        import { stopVisitAlertRing } from "./js/visit-alerts.js";
+        import { initI18n, t } from "./js/i18n.js";
+
+        const visitId = new URLSearchParams(window.location.search).get("visit");
+
+        async function respond(decision) {
+            const { data: { user } } = await supabase.auth.getUser();
+            const now = new Date().toISOString();
+
+            // Must be inserted BEFORE the visits update — the status-transition
+            // trigger now requires a matching visit_approvals row to already
+            // exist for this exact (visit, responder, decision) before it will
+            // let pending flip to approved/rejected/leave_at_gate at all, so a
+            // status can never change with no accountability record behind it.
+            const { error: approvalErr } = await supabase.from("visit_approvals").insert({ visit_id: visitId, profile_id: user.id, decision });
+            if (approvalErr) {
+                showToast(approvalErr.message, "error");
+                return;
+            }
+
+            const { data, error } = await supabase
+                .from("visits")
+                .update({ status: decision, responded_by: user.id, responded_at: now })
+                .eq("id", visitId)
+                .eq("status", "pending")
+                .select();
+
+            if (error) {
+                showToast(error.message, "error");
+                return;
+            }
+            if (!data || data.length === 0) {
+                showToast("Someone else already responded to this visitor.", "error");
+                stopVisitAlertRing();
+                setTimeout(() => (window.location.href = "society.html"), 1500);
+                return;
+            }
+
+            await supabase.from("visit_events").insert({ visit_id: visitId, event_type: decision, actor_id: user.id });
+            stopVisitAlertRing();
+            showToast(decision === "approved" ? "Visitor approved." : decision === "rejected" ? "Visitor rejected." : "Marked: leave at gate.", "success");
+            setTimeout(() => (window.location.href = "society.html"), 1200);
+        }
+
+        function render(visit) {
+            const content = document.getElementById("content");
+            const unit = visit.units;
+            const guardPhone = visit.guard?.phone;
+
+            content.innerHTML = `
+                <div class="ring-tag"><i class="fa-solid fa-bell"></i> ${t("visitor_at_gate")}</div>
+                <img class="visitor-photo" id="visitorPhotoImg" alt="Visitor">
+                <div class="visitor-name">${escapeHtml(visit.visitor_name || "Visitor")}</div>
+                <div class="visitor-meta">${escapeHtml(visit.visit_type)}${visit.company ? " · " + escapeHtml(visit.company) : ""} &middot; ${escapeHtml(unit?.label || unit?.number || "")}</div>
+                <div class="visitor-meta">${formatIST(visit.created_at)}</div>
+                ${visit.purpose ? `<div class="visitor-purpose">${escapeHtml(visit.purpose)}</div>` : ""}
+
+                <div class="action-stack">
+                    <button class="btn btn-approve" id="approveBtn" style="font-size:16px;"><i class="fa-solid fa-check"></i> ${t("approve")}</button>
+                    <button class="btn btn-reject" id="rejectBtn" style="font-size:16px;"><i class="fa-solid fa-xmark"></i> ${t("reject")}</button>
+                    ${visit.visit_type === "delivery" ? `<button class="btn btn-primary" id="leaveBtn"><i class="fa-solid fa-box"></i> ${t("leave_at_gate")}</button>` : ""}
+                    <div class="secondary-row">
+                        <a class="btn" href="${guardPhone ? telLink(guardPhone) : "#"}" id="callGuardBtn"><i class="fa-solid fa-phone"></i> ${t("call_guard")}</a>
+                        <button class="btn" id="videoCallBtn"><i class="fa-solid fa-video"></i> ${t("video_call")}</button>
+                    </div>
+                </div>
+            `;
+
+            supabase.storage.from("visitor-photos").createSignedUrl(visit.photo_path, 300).then(({ data }) => {
+                if (data?.signedUrl) document.getElementById("visitorPhotoImg").src = data.signedUrl;
+            });
+
+            document.getElementById("approveBtn").addEventListener("click", () => respond("approved"));
+            document.getElementById("rejectBtn").addEventListener("click", () => respond("rejected"));
+            document.getElementById("leaveBtn")?.addEventListener("click", () => respond("leave_at_gate"));
+            document.getElementById("videoCallBtn").addEventListener("click", () => showToast("Video calls arrive in a later phase (LiveKit integration).", "default"));
+        }
+
+        function renderAlreadyHandled(visit) {
+            document.getElementById("content").innerHTML = `
+                <div class="already-handled">
+                    <i class="fa-solid fa-circle-check" style="font-size:40px;color:#16a34a;"></i>
+                    <h3 style="margin-top:14px;">Already handled</h3>
+                    <p style="color:#94a3b8;margin-top:6px;">This visitor request was already marked <strong>${escapeHtml(visit.status)}</strong>.</p>
+                    <a href="society.html" class="btn btn-primary" style="margin-top:20px;">Back to Home</a>
+                </div>
+            `;
+        }
+
+        async function init() {
+            await initI18n();
+            const session = await requireSession();
+            if (!session) return;
+            if (!visitId) { window.location.href = "society.html"; return; }
+
+            const { data: visit, error } = await supabase
+                .from("visits")
+                .select("*, units:unit_id (label, number)")
+                .eq("id", visitId)
+                .maybeSingle();
+
+            if (error || !visit) {
+                document.getElementById("content").innerHTML = `<p class="state-box error">Could not load this visitor request.</p>`;
+                return;
+            }
+
+            // Guard contact is always visible to residents regardless of share_phone
+            // (it's an operational office contact, not a private number).
+            const { data: guardContact } = await supabase.rpc("get_profile_contact", { p_profile_id: visit.created_by, p_building_id: visit.building_id });
+            visit.guard = guardContact?.[0] || null;
+
+            if (visit.status !== "pending") {
+                renderAlreadyHandled(visit);
+                return;
+            }
+
+            render(visit);
+
+            supabase
+                .channel(`visit-approve-${visitId}`)
+                .on("postgres_changes", { event: "UPDATE", schema: "public", table: "visits", filter: `id=eq.${visitId}` }, (payload) => {
+                    if (payload.new.status !== "pending") {
+                        stopVisitAlertRing();
+                        renderAlreadyHandled(payload.new);
+                    }
+                })
+                .subscribe();
+        }
+
+        init();
+    </script>
+</body>
+</html>

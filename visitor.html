@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Society Visitors</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/shared.css">
+
+    <style>
+        .header { justify-content: space-between; }
+        .tabs-filter-card { padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .right-action-buttons { display: flex; gap: 6px; }
+        .filter-icon-btn {
+            background: var(--color-primary-light); border: 1px solid var(--color-primary); color: var(--color-primary);
+            width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+            cursor: pointer; font-size: 14px;
+        }
+        .content-card { padding: 14px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; cursor: pointer; }
+        .visitor-meta { display: flex; gap: 6px; align-items: center; margin-top: 3px; flex-wrap: wrap; }
+        .time-info { font-size: 10px; color: var(--color-text-muted); margin-top: 2px; }
+        .action-icons { display: flex; gap: 8px; }
+        .action-icon-btn { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; text-decoration: none; }
+        .call-btn { background: var(--color-success-bg); color: var(--color-success); border: 1px solid var(--color-success-border); }
+        .msg-btn { background: var(--color-primary-light); color: var(--color-primary); border: 1px solid var(--color-primary-border); }
+
+        .pass-row { padding: 12px 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+        .pass-code { font-size: 16px; font-weight: 800; letter-spacing: 2px; }
+        .revoke-btn { background: none; border: 1px solid var(--color-danger-border); color: var(--color-danger); font-size: 11px; padding: 6px 10px; border-radius: 8px; cursor: pointer; }
+        .qr-preview { width: 140px; height: 140px; margin: 0 auto; display: block; }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <div class="header">
+            <div style="display:flex;align-items:center;gap:16px;">
+                <a href="society.html" class="back-btn"><i class="fa-solid fa-arrow-left"></i></a>
+                <h2 data-i18n="visitors_title">Society Visitors</h2>
+            </div>
+        </div>
+
+        <div class="card tabs-filter-card">
+            <div class="tabs-container" id="tabsContainer">
+                <button class="tab-btn active" data-tab="all" data-i18n="tab_all">All</button>
+                <button class="tab-btn" data-tab="upcoming" data-i18n="tab_upcoming">Upcoming</button>
+                <button class="tab-btn" data-tab="past" data-i18n="tab_past">Past</button>
+                <button class="tab-btn" data-tab="passes" data-i18n="tab_preapprovals">Pre-approvals</button>
+                <button class="tab-btn" data-tab="deliveries" data-i18n="tab_deliveries">Deliveries</button>
+            </div>
+            <div class="right-action-buttons">
+                <button class="filter-icon-btn" id="addPassBtn" title="Pre-approve a visitor"><i class="fa-solid fa-plus"></i></button>
+            </div>
+        </div>
+
+        <div id="visitListContainer"></div>
+        <div id="passListContainer" style="display:none;"></div>
+        <div id="deliveryListContainer" style="display:none;"></div>
+    </div>
+
+    <!-- Add pre-approval modal -->
+    <div class="modal-overlay" id="addPassModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Pre-approve a Visitor</h3>
+                <button class="close-btn" id="closePassModal"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="passFormView">
+                <div class="form-group" id="unitPickerGroup">
+                    <label>Unit</label>
+                    <select id="passUnitPicker"></select>
+                </div>
+                <div class="form-group">
+                    <label>Visitor Name</label>
+                    <input type="text" id="passName" required placeholder="Enter visitor name">
+                </div>
+                <div class="form-group">
+                    <label>Phone (optional)</label>
+                    <input type="tel" id="passPhone" maxlength="10" placeholder="10-digit mobile number">
+                </div>
+                <div class="form-group">
+                    <label>Mode</label>
+                    <select id="passMode">
+                        <option value="one_time">One-time use</option>
+                        <option value="recurring">Recurring (multiple uses)</option>
+                    </select>
+                </div>
+                <div style="display:flex;gap:10px;">
+                    <div class="form-group" style="flex:1;">
+                        <label>Valid From</label>
+                        <input type="datetime-local" id="passFrom">
+                    </div>
+                    <div class="form-group" style="flex:1;">
+                        <label>Valid Until</label>
+                        <input type="datetime-local" id="passUntil" required>
+                    </div>
+                </div>
+                <button class="btn btn-primary" id="createPassBtn">Generate Code</button>
+            </div>
+            <div id="passResultView" style="display:none;text-align:center;">
+                <p style="font-size:12px;color:var(--color-text-muted);margin-bottom:10px;">Share this code or QR with your visitor. The guard will still take a photo at entry.</p>
+                <div class="pass-code" id="passResultCode" style="font-size:28px;margin-bottom:10px;"></div>
+                <img class="qr-preview" id="passResultQr" alt="QR Code">
+                <button class="btn btn-primary" id="passDoneBtn" style="margin-top:16px;">Done</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Expecting a delivery modal -->
+    <div class="modal-overlay" id="addDeliveryModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Expecting a Delivery</h3>
+                <button class="close-btn" id="closeDeliveryModal"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="form-group">
+                <label>Unit</label>
+                <select id="deliveryUnitPicker"></select>
+            </div>
+            <div class="form-group">
+                <label>Company</label>
+                <select id="deliveryCompanyPicker"></select>
+            </div>
+            <div class="form-group">
+                <label>For the next</label>
+                <select id="deliveryDuration">
+                    <option value="1">1 hour</option>
+                    <option value="2" selected>2 hours</option>
+                    <option value="3">3 hours</option>
+                    <option value="4">4 hours</option>
+                </select>
+            </div>
+            <button class="btn btn-primary" id="createDeliveryBtn">Save</button>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { requireActiveBuilding } from "./js/auth.js";
+        import { escapeHtml, waLink, telLink, renderLoading, renderEmpty, renderError, showToast, formatIST, dbErrorMessage } from "./js/utils.js";
+        import { initI18n } from "./js/i18n.js";
+
+        let buildingId = null;
+        let myUnitIds = [];
+        let allVisits = [];
+        let currentTab = "all";
+
+        document.querySelectorAll(".tab-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+                btn.classList.add("active");
+                currentTab = btn.dataset.tab;
+                document.getElementById("visitListContainer").style.display = currentTab === "all" || currentTab === "upcoming" || currentTab === "past" ? "block" : "none";
+                document.getElementById("passListContainer").style.display = currentTab === "passes" ? "block" : "none";
+                document.getElementById("deliveryListContainer").style.display = currentTab === "deliveries" ? "block" : "none";
+                document.getElementById("addPassBtn").title = currentTab === "deliveries" ? "Expecting a delivery" : "Pre-approve a visitor";
+                if (currentTab === "passes") loadPasses();
+                else if (currentTab === "deliveries") loadDeliveries();
+                else renderVisits();
+            });
+        });
+
+        async function loadVisits() {
+            const container = document.getElementById("visitListContainer");
+            renderLoading(container, 4);
+
+            const { data, error } = await supabase
+                .from("visits")
+                .select("id, visitor_name, visitor_phone, visit_type, status, purpose, created_at, units:unit_id (label, number)")
+                .in("unit_id", myUnitIds)
+                .order("created_at", { ascending: false });
+
+            if (error) {
+                renderError(container, "Could not load visitor history.", loadVisits);
+                return;
+            }
+            allVisits = data ?? [];
+            renderVisits();
+        }
+
+        function renderVisits() {
+            const container = document.getElementById("visitListContainer");
+            const upcoming = ["pending", "approved", "inside"];
+            const past = ["rejected", "leave_at_gate", "expired", "exited"];
+            const filtered = currentTab === "upcoming" ? allVisits.filter((v) => upcoming.includes(v.status))
+                : currentTab === "past" ? allVisits.filter((v) => past.includes(v.status))
+                : allVisits;
+
+            if (filtered.length === 0) {
+                renderEmpty(container, "No visitors found.", "fa-id-card-clip");
+                return;
+            }
+
+            container.innerHTML = filtered.map((v) => `
+                <div class="card content-card" data-id="${v.id}" data-status="${v.status}">
+                    <div>
+                        <h4 style="font-size:14px;font-weight:700;">${escapeHtml(v.visitor_name || "Visitor")}</h4>
+                        <p style="font-size:12px;color:var(--color-text-muted);">${escapeHtml(v.units?.label || v.units?.number || "")}</p>
+                        <div class="visitor-meta">
+                            <span class="badge badge-info">${escapeHtml(v.visit_type)}</span>
+                            <span class="badge badge-${v.status === "approved" || v.status === "inside" ? "success" : v.status === "rejected" ? "danger" : "pending"}">${escapeHtml(v.status)}</span>
+                        </div>
+                        <div class="time-info"><i class="fa-regular fa-clock"></i> ${formatIST(v.created_at)}</div>
+                    </div>
+                    <div class="action-icons" onclick="event.stopPropagation()">
+                        ${v.visitor_phone && v.visitor_phone !== "unknown" ? `
+                            <a href="${telLink(v.visitor_phone)}" class="action-icon-btn call-btn" title="Call"><i class="fa-solid fa-phone"></i></a>
+                            <a href="${waLink(v.visitor_phone)}" target="_blank" class="action-icon-btn msg-btn" title="WhatsApp"><i class="fa-brands fa-whatsapp"></i></a>
+                        ` : ""}
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        document.getElementById("visitListContainer").addEventListener("click", (e) => {
+            const card = e.target.closest(".content-card");
+            if (!card) return;
+            // Uses the real visit id from the DB row, never an array index — this is
+            // exactly bug #1 from the original code (filtered-list index used against
+            // the unfiltered array, opening the wrong visitor's details).
+            if (card.dataset.status === "pending") {
+                window.location.href = `visitor-approve?visit=${card.dataset.id}`;
+            }
+        });
+
+        // ---------- Pre-approval (gate passes) ----------
+        document.getElementById("addPassBtn").addEventListener("click", async () => {
+            if (currentTab === "deliveries") {
+                await loadMyUnitsForDeliveryPicker();
+                document.getElementById("addDeliveryModal").classList.add("active");
+                return;
+            }
+            document.getElementById("passFormView").style.display = "block";
+            document.getElementById("passResultView").style.display = "none";
+            await loadMyUnitsForPicker();
+            document.getElementById("addPassModal").classList.add("active");
+        });
+        document.getElementById("closePassModal").addEventListener("click", () => document.getElementById("addPassModal").classList.remove("active"));
+        document.getElementById("passDoneBtn").addEventListener("click", () => {
+            document.getElementById("addPassModal").classList.remove("active");
+            if (currentTab === "passes") loadPasses();
+        });
+
+        async function loadMyUnitsForPicker() {
+            const { data } = await supabase.from("units").select("id, label, number").in("id", myUnitIds);
+            document.getElementById("passUnitPicker").innerHTML = (data ?? []).map((u) => `<option value="${u.id}">${escapeHtml(u.label || u.number)}</option>`).join("");
+        }
+
+        // ---------- Expecting a delivery ----------
+        document.getElementById("closeDeliveryModal").addEventListener("click", () => document.getElementById("addDeliveryModal").classList.remove("active"));
+
+        async function loadMyUnitsForDeliveryPicker() {
+            const [{ data: units }, { data: companies }] = await Promise.all([
+                supabase.from("units").select("id, label, number").in("id", myUnitIds),
+                supabase.from("delivery_companies").select("name").eq("building_id", buildingId).eq("active", true).order("sort_order")
+            ]);
+            document.getElementById("deliveryUnitPicker").innerHTML = (units ?? []).map((u) => `<option value="${u.id}">${escapeHtml(u.label || u.number)}</option>`).join("");
+            document.getElementById("deliveryCompanyPicker").innerHTML = (companies ?? []).map((c) => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join("");
+        }
+
+        document.getElementById("createDeliveryBtn").addEventListener("click", async () => {
+            const unitId = document.getElementById("deliveryUnitPicker").value;
+            const company = document.getElementById("deliveryCompanyPicker").value;
+            const hours = parseInt(document.getElementById("deliveryDuration").value, 10);
+            if (!unitId || !company) { showToast("Pick a unit and company.", "error"); return; }
+
+            const { data: { user } } = await supabase.auth.getUser();
+            const expiresAt = new Date(Date.now() + hours * 3600 * 1000).toISOString();
+            const { error } = await supabase.from("delivery_preapprovals").insert({
+                building_id: buildingId, unit_id: unitId, created_by: user.id, company, expires_at: expiresAt
+            });
+            if (error) { showToast(error.message, "error"); return; }
+            document.getElementById("addDeliveryModal").classList.remove("active");
+            showToast(`We'll auto-approve your ${company} delivery for the next ${hours}h.`, "success");
+            loadDeliveries();
+        });
+
+        async function loadDeliveries() {
+            const container = document.getElementById("deliveryListContainer");
+            renderLoading(container, 2);
+            const { data: { user } } = await supabase.auth.getUser();
+            const { data, error } = await supabase
+                .from("delivery_preapprovals")
+                .select("id, company, expires_at, units:unit_id (label, number)")
+                .eq("created_by", user.id)
+                .order("expires_at", { ascending: false });
+
+            if (error) { renderError(container, "Could not load deliveries.", loadDeliveries); return; }
+            if (data.length === 0) { renderEmpty(container, "No upcoming deliveries expected.", "fa-box"); return; }
+
+            const now = Date.now();
+            container.innerHTML = data.map((d) => {
+                const active = new Date(d.expires_at).getTime() > now;
+                return `
+                    <div class="card pass-row">
+                        <div>
+                            <div style="font-size:14px;font-weight:700;">${escapeHtml(d.company)}</div>
+                            <div style="font-size:11px;color:var(--color-text-muted);">${escapeHtml(d.units?.label || d.units?.number || "")} &middot; until ${formatIST(d.expires_at)}</div>
+                            <span class="badge badge-${active ? "success" : "danger"}">${active ? "active" : "expired"}</span>
+                        </div>
+                        ${active ? `<button class="revoke-btn" data-id="${d.id}">Cancel</button>` : ""}
+                    </div>
+                `;
+            }).join("");
+        }
+
+        document.getElementById("deliveryListContainer").addEventListener("click", async (e) => {
+            const btn = e.target.closest(".revoke-btn");
+            if (!btn) return;
+            await supabase.from("delivery_preapprovals").delete().eq("id", btn.dataset.id);
+            loadDeliveries();
+        });
+
+        document.getElementById("createPassBtn").addEventListener("click", async () => {
+            const unitId = document.getElementById("passUnitPicker").value;
+            const name = document.getElementById("passName").value.trim();
+            const until = document.getElementById("passUntil").value;
+            if (!unitId || !name || !until) { showToast("Fill in required fields.", "error"); return; }
+
+            const code = String(Math.floor(100000 + Math.random() * 900000));
+            const { data: { user } } = await supabase.auth.getUser();
+
+            const { error } = await supabase.from("gate_passes").insert({
+                building_id: buildingId,
+                unit_id: unitId,
+                created_by: user.id,
+                visitor_name: name,
+                visitor_phone: document.getElementById("passPhone").value || null,
+                code,
+                mode: document.getElementById("passMode").value,
+                valid_from: document.getElementById("passFrom").value ? new Date(document.getElementById("passFrom").value).toISOString() : new Date().toISOString(),
+                valid_until: new Date(until).toISOString(),
+                max_uses: document.getElementById("passMode").value === "recurring" ? 999 : 1
+            });
+
+            if (error) { showToast(dbErrorMessage(error), "error"); return; }
+
+            document.getElementById("passFormView").style.display = "none";
+            document.getElementById("passResultView").style.display = "block";
+            document.getElementById("passResultCode").textContent = code;
+            document.getElementById("passResultQr").src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${code}`;
+        });
+
+        async function loadPasses() {
+            const container = document.getElementById("passListContainer");
+            renderLoading(container, 3);
+            const { data: { user } } = await supabase.auth.getUser();
+            const { data, error } = await supabase
+                .from("gate_passes")
+                .select("id, visitor_name, code, mode, status, valid_until, units:unit_id (label, number)")
+                .eq("created_by", user.id)
+                .order("created_at", { ascending: false });
+
+            if (error) { renderError(container, "Could not load pre-approvals.", loadPasses); return; }
+            if (data.length === 0) { renderEmpty(container, "No pre-approvals created yet.", "fa-qrcode"); return; }
+
+            container.innerHTML = data.map((p) => `
+                <div class="card pass-row">
+                    <div>
+                        <div class="pass-code">${escapeHtml(p.code)}</div>
+                        <div style="font-size:11px;color:var(--color-text-muted);">${escapeHtml(p.visitor_name)} &middot; ${escapeHtml(p.units?.label || p.units?.number || "")} &middot; ${escapeHtml(p.mode)}</div>
+                        <span class="badge badge-${p.status === "active" ? "success" : "danger"}">${escapeHtml(p.status)}</span>
+                    </div>
+                    ${p.status === "active" ? `<button class="revoke-btn" data-id="${p.id}">Revoke</button>` : ""}
+                </div>
+            `).join("");
+        }
+
+        document.getElementById("passListContainer").addEventListener("click", async (e) => {
+            const btn = e.target.closest(".revoke-btn");
+            if (!btn) return;
+            await supabase.from("gate_passes").update({ status: "revoked" }).eq("id", btn.dataset.id);
+            loadPasses();
+        });
+
+        async function init() {
+            await initI18n();
+            const ctx = await requireActiveBuilding();
+            if (!ctx) return;
+            buildingId = ctx.buildingId;
+
+            const { data: { user } } = await supabase.auth.getUser();
+            const { data: units } = await supabase.from("unit_members").select("unit_id").eq("profile_id", user.id);
+            myUnitIds = (units ?? []).map((u) => u.unit_id);
+
+            if (myUnitIds.length === 0) {
+                renderEmpty(document.getElementById("visitListContainer"), "No unit linked to your account yet.", "fa-house");
+                return;
+            }
+
+            await loadVisits();
+        }
+
+        init();
+    </script>
+</body>
+</html>

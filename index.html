@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartGate</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/shared.css">
+
+    <style>
+        .login-shell {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .brand {
+            text-align: center;
+            margin-bottom: 28px;
+        }
+
+        .brand-icon {
+            width: 64px;
+            height: 64px;
+            background: var(--color-primary);
+            color: #fff;
+            border-radius: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            margin: 0 auto 14px auto;
+            box-shadow: 0 6px 16px rgba(255, 126, 0, 0.3);
+        }
+
+        .brand h1 {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--color-text);
+        }
+
+        .brand p {
+            font-size: 12px;
+            color: var(--color-text-muted);
+            margin-top: 4px;
+        }
+
+        .auth-card {
+            padding: 20px;
+            margin-bottom: 16px;
+        }
+
+        .lang-switch {
+            display: flex;
+            gap: 8px;
+            justify-content: center;
+            margin-bottom: 24px;
+        }
+
+        .lang-btn {
+            background: #fff;
+            border: 1px solid var(--color-border);
+            color: var(--color-text-muted);
+            padding: 6px 14px;
+            border-radius: var(--radius-pill);
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .lang-btn.active {
+            background: var(--color-primary);
+            border-color: var(--color-primary);
+            color: #fff;
+        }
+
+        .phone-input-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .country-code {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0 14px;
+            border: 1px solid var(--color-border);
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--color-text-muted);
+            background: #f8fafc;
+        }
+
+        .link-btn {
+            background: none;
+            border: none;
+            color: var(--color-primary);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            padding: 8px 0;
+        }
+
+        .status-icon {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            margin: 0 auto 14px auto;
+        }
+
+        .status-icon.pending { background: var(--color-primary-light); color: var(--color-primary); }
+        .status-icon.success { background: var(--color-success-bg); color: var(--color-success); }
+
+        .status-card { text-align: center; padding: 28px 20px; }
+        .status-card h3 { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+        .status-card p { font-size: 13px; color: var(--color-text-muted); line-height: 1.5; margin-bottom: 16px; }
+
+        .role-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 14px;
+            border: 1px solid var(--color-border);
+            border-radius: 12px;
+            margin-bottom: 10px;
+        }
+
+        .role-row .role-name { font-size: 13px; font-weight: 600; }
+        .role-row .role-building { font-size: 11px; color: var(--color-text-muted); }
+
+        [data-screen] { display: none; }
+        [data-screen].active { display: block; }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell login-shell">
+
+        <div class="lang-switch" id="langSwitch">
+            <button class="lang-btn" data-lang="en">English</button>
+            <button class="lang-btn" data-lang="gu">ગુજરાતી</button>
+            <button class="lang-btn" data-lang="hi">हिंदी</button>
+        </div>
+
+        <div class="brand">
+            <div class="brand-icon"><i class="fa-solid fa-shield-halved"></i></div>
+            <h1 data-i18n="login_title">Welcome to SmartGate</h1>
+            <p data-i18n="login_subtitle">Your digital gate and building management app</p>
+        </div>
+
+        <!-- Screen 1: enter phone -->
+        <div class="card auth-card" data-screen="phone">
+            <div class="form-group">
+                <label data-i18n="phone_label">Mobile Number</label>
+                <div class="phone-input-row">
+                    <span class="country-code">+91</span>
+                    <input type="tel" id="phoneInput" inputmode="numeric" maxlength="10" data-i18n-placeholder="phone_placeholder" placeholder="10-digit mobile number">
+                </div>
+            </div>
+            <button class="btn btn-primary" id="sendOtpBtn" data-i18n="send_otp">Send OTP</button>
+        </div>
+
+        <!-- Screen 2: enter OTP -->
+        <div class="card auth-card" data-screen="otp">
+            <p style="font-size:12px;color:var(--color-text-muted);margin-bottom:14px;" id="otpSentMsg"></p>
+            <div class="form-group">
+                <label data-i18n="otp_label">Enter OTP</label>
+                <input type="tel" id="otpInput" inputmode="numeric" maxlength="6" data-i18n-placeholder="otp_placeholder" placeholder="6-digit code">
+            </div>
+            <button class="btn btn-primary" id="verifyOtpBtn" data-i18n="verify_otp">Verify &amp; Continue</button>
+            <div style="display:flex;justify-content:space-between;margin-top:4px;">
+                <button class="link-btn" id="changeNumberBtn" data-i18n="change_number">Change number</button>
+                <button class="link-btn" id="resendOtpBtn" data-i18n="resend_otp">Resend OTP</button>
+            </div>
+        </div>
+
+        <!-- Screen 3: pending approval -->
+        <div class="card status-card" data-screen="pending">
+            <div class="status-icon pending"><i class="fa-solid fa-hourglass-half"></i></div>
+            <h3 data-i18n="pending_approval_title">Waiting for approval</h3>
+            <p data-i18n="pending_approval_body">Your account has been created. The building admin needs to approve you before you can continue.</p>
+            <button class="btn btn-reject" id="logoutFromPendingBtn" data-i18n="logout">Log out</button>
+        </div>
+
+        <!-- Screen 4: no building linked -->
+        <div class="card status-card" data-screen="no-building">
+            <div class="status-icon pending"><i class="fa-solid fa-building-circle-xmark"></i></div>
+            <h3 data-i18n="no_buildings_title">No building linked yet</h3>
+            <p data-i18n="no_buildings_body">Ask your building admin to add you, or join using an invite code.</p>
+            <button class="btn btn-primary" id="openJoinCodeBtnNoBuilding" data-i18n="join_with_code" style="margin-bottom:10px;">Join with invite code</button>
+            <button class="btn btn-reject" id="logoutFromNoBuildingBtn" data-i18n="logout">Log out</button>
+        </div>
+
+        <!-- Screen 5: approved, choose where to go -->
+        <div class="card" data-screen="home" style="padding:20px;">
+            <h3 style="font-size:15px;font-weight:700;margin-bottom:14px;" data-i18n="select_role">Select role / building</h3>
+            <div id="roleList"></div>
+            <a href="create-building.html" class="btn" id="createBuildingBtn" style="display:none;margin-top:10px;text-decoration:none;text-align:center;"><i class="fa-solid fa-plus"></i> Create Building</a>
+            <button class="btn" id="openJoinCodeBtnHome" data-i18n="join_with_code" style="margin-top:10px;">Join with invite code</button>
+            <button class="btn btn-reject" id="logoutFromHomeBtn" style="margin-top:6px;" data-i18n="logout">Log out</button>
+        </div>
+
+        <div class="state-box" data-screen="loading">
+            <i class="fa-solid fa-circle-notch fa-spin"></i>
+            <p data-i18n="state_loading">Loading...</p>
+        </div>
+
+    </div>
+
+    <!-- Join-by-invite-code modal -->
+    <div class="modal-overlay" id="joinCodeModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 data-i18n="join_with_code">Join with invite code</h3>
+                <button class="close-btn" id="closeJoinCodeModal"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="form-group">
+                <label data-i18n="invite_code_label">Invite code</label>
+                <input type="text" id="joinCodeInput" maxlength="8" style="text-transform:uppercase;" data-i18n-placeholder="invite_code_placeholder" placeholder="e.g. DEMO1234">
+            </div>
+            <div class="form-group">
+                <label data-i18n="your_role_label">Your role</label>
+                <select id="joinRoleSelect">
+                    <option value="tenant" data-i18n="role_tenant">Tenant</option>
+                    <option value="landlord" data-i18n="role_landlord">Owner</option>
+                    <option value="staff" data-i18n="role_staff">Staff</option>
+                    <option value="guard" data-i18n="role_guard">Guard</option>
+                    <option value="vendor" data-i18n="role_vendor">Vendor</option>
+                </select>
+            </div>
+            <button class="btn btn-primary" id="submitJoinCodeBtn" data-i18n="submit_request">Send Request</button>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { sendOtp, verifyOtp, loadMyAccess, logout, homeUrlForRole, setActiveBuilding } from "./js/auth.js";
+        import { initI18n, setLanguage, getLanguage, t } from "./js/i18n.js";
+        import { showToast, escapeHtml, dbErrorMessage } from "./js/utils.js";
+
+        let pendingPhone = null;
+
+        function showScreen(name) {
+            document.querySelectorAll("[data-screen]").forEach((el) => {
+                el.classList.toggle("active", el.dataset.screen === name);
+            });
+        }
+
+        function markActiveLangButton() {
+            const current = getLanguage();
+            document.querySelectorAll(".lang-btn").forEach((btn) => {
+                btn.classList.toggle("active", btn.dataset.lang === current);
+            });
+        }
+
+        document.getElementById("langSwitch").addEventListener("click", async (e) => {
+            const btn = e.target.closest(".lang-btn");
+            if (!btn) return;
+            await setLanguage(btn.dataset.lang);
+            markActiveLangButton();
+        });
+
+        document.getElementById("sendOtpBtn").addEventListener("click", async () => {
+            const raw = document.getElementById("phoneInput").value.trim();
+            const btn = document.getElementById("sendOtpBtn");
+            btn.disabled = true;
+            try {
+                pendingPhone = await sendOtp(raw);
+                document.getElementById("otpSentMsg").textContent = t("otp_sent", { phone: pendingPhone });
+                showScreen("otp");
+            } catch (err) {
+                showToast(err.message || "Could not send OTP.", "error");
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        document.getElementById("verifyOtpBtn").addEventListener("click", async () => {
+            const code = document.getElementById("otpInput").value.trim();
+            const btn = document.getElementById("verifyOtpBtn");
+            btn.disabled = true;
+            try {
+                await verifyOtp(pendingPhone, code);
+                await routeAfterLogin();
+            } catch (err) {
+                showToast(err.message || "Invalid OTP.", "error");
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        document.getElementById("changeNumberBtn").addEventListener("click", () => showScreen("phone"));
+        document.getElementById("resendOtpBtn").addEventListener("click", async () => {
+            try {
+                await sendOtp(pendingPhone.replace("+91", ""));
+                showToast(t("otp_sent", { phone: pendingPhone }), "success");
+            } catch (err) {
+                showToast(err.message || "Could not resend OTP.", "error");
+            }
+        });
+
+        ["logoutFromPendingBtn", "logoutFromNoBuildingBtn", "logoutFromHomeBtn"].forEach((id) => {
+            document.getElementById(id).addEventListener("click", logout);
+        });
+
+        // ---------- Join with invite code ----------
+        ["openJoinCodeBtnNoBuilding", "openJoinCodeBtnHome"].forEach((id) => {
+            document.getElementById(id).addEventListener("click", () => {
+                document.getElementById("joinCodeInput").value = "";
+                document.getElementById("joinCodeModal").classList.add("active");
+            });
+        });
+        document.getElementById("closeJoinCodeModal").addEventListener("click", () => {
+            document.getElementById("joinCodeModal").classList.remove("active");
+        });
+        document.getElementById("submitJoinCodeBtn").addEventListener("click", async () => {
+            const code = document.getElementById("joinCodeInput").value.trim();
+            const role = document.getElementById("joinRoleSelect").value;
+            if (!code) { showToast("Enter an invite code.", "error"); return; }
+            const btn = document.getElementById("submitJoinCodeBtn");
+            btn.disabled = true;
+            try {
+                const { data, error } = await supabase.rpc("request_join_by_code", { p_code: code, p_role: role });
+                if (error) throw error;
+                const building = data?.[0];
+                document.getElementById("joinCodeModal").classList.remove("active");
+                showToast(building ? `Request sent to ${building.building_name}.` : "Request sent.", "success");
+                await routeAfterLogin();
+            } catch (err) {
+                showToast(dbErrorMessage(err), "error");
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        async function renderRoleList(profile, memberships) {
+            const container = document.getElementById("roleList");
+            const approved = memberships.filter((m) => m.status === "approved");
+            const rows = [];
+
+            document.getElementById("createBuildingBtn").style.display = profile.is_super_admin ? "block" : "none";
+
+            if (profile.is_super_admin) {
+                // Super admins can see every building (RLS: is_super_admin() bypass), but
+                // Phase 2 doesn't have a building-switcher UI yet, so point them at the
+                // first one. Fine while there's one building; revisit if that changes.
+                const { data: anyBuilding } = await supabase
+                    .from("buildings").select("id").order("created_at").limit(1).maybeSingle();
+                if (anyBuilding) {
+                    rows.push({ role: "super_admin", buildingId: anyBuilding.id, label: t("home_super_admin"), href: homeUrlForRole(null, true) });
+                }
+            }
+            for (const m of approved) {
+                rows.push({
+                    role: m.role,
+                    buildingId: m.building_id,
+                    label: `${escapeHtml(m.role)} — ${escapeHtml(m.buildings?.name ?? "")}`,
+                    href: homeUrlForRole(m.role, false)
+                });
+            }
+
+            container.innerHTML = rows.map((r) => `
+                <a href="${r.href}" class="role-row" data-building-id="${r.buildingId}" data-role="${r.role}" style="text-decoration:none;color:inherit;">
+                    <div>
+                        <div class="role-name">${r.label}</div>
+                    </div>
+                    <i class="fa-solid fa-chevron-right" style="color:#cbd5e1;"></i>
+                </a>
+            `).join("");
+        }
+
+        document.getElementById("roleList").addEventListener("click", (e) => {
+            const row = e.target.closest(".role-row");
+            if (!row) return;
+            setActiveBuilding(row.dataset.buildingId, row.dataset.role);
+            // Default navigation proceeds normally — localStorage.setItem is synchronous.
+        });
+
+        async function routeAfterLogin() {
+            showScreen("loading");
+            try {
+                const access = await loadMyAccess();
+                if (!access) {
+                    showScreen("phone");
+                    return;
+                }
+                const { profile, memberships } = access;
+                const approved = memberships.filter((m) => m.status === "approved");
+                const hasPending = memberships.some((m) => m.status === "pending");
+
+                if (profile.is_super_admin || approved.length > 0) {
+                    // Single approved role (the common case) -> skip the picker and go straight in.
+                    if (!profile.is_super_admin && approved.length === 1) {
+                        setActiveBuilding(approved[0].building_id, approved[0].role);
+                        window.location.href = homeUrlForRole(approved[0].role, false);
+                        return;
+                    }
+                    await renderRoleList(profile, memberships);
+                    showScreen("home");
+                } else if (hasPending) {
+                    showScreen("pending");
+                } else {
+                    showScreen("no-building");
+                }
+            } catch (err) {
+                showToast(err.message || "Could not load your account.", "error");
+                showScreen("phone");
+            }
+        }
+
+        async function init() {
+            await initI18n();
+            markActiveLangButton();
+
+            const { data: { session } } = await supabase.auth.getSession();
+            if (session) {
+                await routeAfterLogin();
+            } else {
+                showScreen("phone");
+            }
+        }
+
+        init();
+    </script>
+</body>
+</html>

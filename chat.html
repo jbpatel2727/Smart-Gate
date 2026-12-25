@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/shared.css">
+
+    <style>
+        html, body { height: 100%; overflow: hidden; }
+        .chat-container {
+            width: 100%;
+            max-width: 480px;
+            background-color: var(--color-bg);
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            margin: 0 auto;
+        }
+        .chat-header {
+            padding: 12px 16px;
+            background: #ffffff;
+            border-bottom: 1px solid var(--color-border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+        .chat-header-left { display: flex; align-items: center; gap: 12px; }
+        .chat-user-meta h4 { font-size: 14px; font-weight: 700; }
+        .chat-user-meta p { font-size: 11px; color: var(--color-text-muted); }
+        .chat-header-right { display: flex; gap: 8px; }
+        .chat-header-right a, .chat-header-right button {
+            width: 36px; height: 36px;
+            background: var(--color-success-bg);
+            color: var(--color-success);
+            border: 1px solid var(--color-success-border);
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .chat-header-right .video-btn { background: var(--color-info-bg); color: var(--color-info); border-color: #dbeafe; }
+        .chat-body { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+        .message-bubble { max-width: 75%; padding: 10px 14px; border-radius: 14px; font-size: 13px; line-height: 1.4; }
+        .message-bubble.incoming { background: #fff; border: 1px solid var(--color-border); align-self: flex-start; border-bottom-left-radius: 3px; }
+        .message-bubble.outgoing { background: var(--color-primary); color: #fff; align-self: flex-end; border-bottom-right-radius: 3px; }
+        .message-bubble img { max-width: 100%; border-radius: 10px; display: block; margin-bottom: 4px; }
+        .msg-meta { font-size: 9px; margin-top: 4px; text-align: right; opacity: 0.8; display: flex; gap: 4px; justify-content: flex-end; align-items: center; }
+        .chat-footer { flex-shrink: 0; padding: 12px 16px; background: #fff; border-top: 1px solid var(--color-border); display: flex; gap: 8px; align-items: center; }
+        .chat-footer input[type="text"] { flex: 1; padding: 11px 16px; border: 1px solid var(--color-border); border-radius: 24px; outline: none; font-size: 13px; }
+        .send-btn, .attach-btn { background: var(--color-primary); color: #fff; border: none; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; flex-shrink: 0; }
+        .attach-btn { background: #fff; color: var(--color-text-muted); border: 1px solid var(--color-border); }
+    </style>
+</head>
+<body>
+
+    <div class="chat-container">
+        <div class="chat-header">
+            <div class="chat-header-left">
+                <a href="#" id="backBtn" class="back-btn"><i class="fa-solid fa-arrow-left"></i></a>
+                <div id="avatarSlot"></div>
+                <div class="chat-user-meta">
+                    <h4 id="userName">Loading...</h4>
+                    <p id="userUnit"></p>
+                </div>
+            </div>
+            <div class="chat-header-right">
+                <a id="userCall" href="#" title="Call"><i class="fa-solid fa-phone"></i></a>
+                <button id="videoCallBtn" class="video-btn" title="Video Call"><i class="fa-solid fa-video"></i></button>
+            </div>
+        </div>
+
+        <div class="chat-body" id="chatBody"></div>
+
+        <div class="chat-footer">
+            <button class="attach-btn" id="attachBtn" title="Attach photo"><i class="fa-solid fa-image"></i></button>
+            <input type="file" id="photoInput" accept="image/*" style="display:none;">
+            <input type="text" id="messageInput" placeholder="Type a message...">
+            <button class="send-btn" id="sendBtn"><i class="fa-solid fa-paper-plane"></i></button>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { requireActiveBuilding } from "./js/auth.js";
+        import { escapeHtml, initialsAvatarHtml, showToast, formatIST, dbErrorMessage } from "./js/utils.js";
+        import { getOrCreateConversation, startCall } from "./js/messaging.js";
+        import { notify } from "./js/push.js";
+        import { initI18n } from "./js/i18n.js";
+
+        const targetProfileId = new URLSearchParams(window.location.search).get("to");
+        let buildingId = null;
+        let myId = null;
+        let targetName = "Member";
+        let conversationId = null;
+        let realtimeChannel = null;
+
+        document.getElementById("backBtn").addEventListener("click", (e) => {
+            e.preventDefault();
+            history.back();
+        });
+
+        function renderStatusTicks(msg) {
+            if (msg.sender_id !== myId) return "";
+            if (msg.read_at) return `<i class="fa-solid fa-check-double" style="color:#60a5fa;"></i>`;
+            if (msg.delivered_at) return `<i class="fa-solid fa-check-double"></i>`;
+            return `<i class="fa-solid fa-check"></i>`;
+        }
+
+        async function renderMessage(msg) {
+            const chatBody = document.getElementById("chatBody");
+            const div = document.createElement("div");
+            div.className = `message-bubble ${msg.sender_id === myId ? "outgoing" : "incoming"}`;
+            div.dataset.id = msg.id;
+
+            let photoHtml = "";
+            if (msg.photo_path) {
+                const { data } = await supabase.storage.from("chat-photos").createSignedUrl(msg.photo_path, 300);
+                if (data?.signedUrl) photoHtml = `<img src="${data.signedUrl}" alt="photo">`;
+            }
+
+            div.innerHTML = `
+                ${photoHtml}
+                ${msg.body ? escapeHtml(msg.body) : ""}
+                <div class="msg-meta">${formatIST(msg.sent_at)} ${renderStatusTicks(msg)}</div>
+            `;
+            chatBody.appendChild(div);
+            chatBody.scrollTop = chatBody.scrollHeight;
+        }
+
+        async function markIncomingAsRead(messages) {
+            const unreadIds = messages.filter((m) => m.sender_id !== myId && !m.read_at).map((m) => m.id);
+            if (unreadIds.length === 0) return;
+            await supabase.from("messages").update({ read_at: new Date().toISOString() }).in("id", unreadIds);
+        }
+
+        async function loadHistory() {
+            const { data, error } = await supabase
+                .from("messages")
+                .select("*")
+                .eq("conversation_id", conversationId)
+                .order("sent_at", { ascending: true });
+
+            if (error) { showToast(error.message, "error"); return; }
+
+            document.getElementById("chatBody").innerHTML = "";
+            for (const msg of data ?? []) await renderMessage(msg);
+
+            // Mark undelivered incoming messages delivered the moment we load them
+            // (proof this device received them), and read since the chat is open.
+            const incoming = (data ?? []).filter((m) => m.sender_id !== myId);
+            const undelivered = incoming.filter((m) => !m.delivered_at).map((m) => m.id);
+            if (undelivered.length) await supabase.from("messages").update({ delivered_at: new Date().toISOString() }).in("id", undelivered);
+            await markIncomingAsRead(data ?? []);
+        }
+
+        function subscribeRealtime() {
+            realtimeChannel = supabase
+                .channel(`conversation-${conversationId}`)
+                .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` }, async (payload) => {
+                    await renderMessage(payload.new);
+                    if (payload.new.sender_id !== myId) {
+                        await supabase.from("messages").update({
+                            delivered_at: new Date().toISOString(),
+                            read_at: document.hasFocus() ? new Date().toISOString() : null
+                        }).eq("id", payload.new.id);
+                    }
+                })
+                .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages", filter: `conversation_id=eq.${conversationId}` }, (payload) => {
+                    const el = document.querySelector(`.message-bubble[data-id="${payload.new.id}"] .msg-meta`);
+                    if (el) el.innerHTML = `${formatIST(payload.new.sent_at)} ${renderStatusTicks(payload.new)}`;
+                })
+                .subscribe();
+        }
+
+        async function sendMessage(body, photoPath) {
+            const { data: message, error } = await supabase.from("messages").insert({
+                conversation_id: conversationId, sender_id: myId, body: body || null, photo_path: photoPath || null
+            }).select("id").single();
+            if (error) { showToast(error.message, "error"); return; }
+            notify("chat_message", message.id);
+        }
+
+        document.getElementById("sendBtn").addEventListener("click", () => {
+            const input = document.getElementById("messageInput");
+            const text = input.value.trim();
+            if (!text) return;
+            input.value = "";
+            sendMessage(text, null);
+        });
+        document.getElementById("messageInput").addEventListener("keypress", (e) => {
+            if (e.key === "Enter") document.getElementById("sendBtn").click();
+        });
+
+        document.getElementById("attachBtn").addEventListener("click", () => document.getElementById("photoInput").click());
+        document.getElementById("photoInput").addEventListener("change", async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const messageId = crypto.randomUUID();
+            const photoPath = `${conversationId}/${messageId}.jpg`;
+            const { error } = await supabase.storage.from("chat-photos").upload(photoPath, file, { contentType: file.type || "image/jpeg" });
+            if (error) { showToast(error.message, "error"); return; }
+            await supabase.from("messages").insert({ id: messageId, conversation_id: conversationId, sender_id: myId, photo_path: photoPath });
+            notify("chat_message", messageId);
+        });
+
+        document.getElementById("userCall").addEventListener("click", async (e) => {
+            e.preventDefault();
+            try {
+                const callId = await startCall(supabase, buildingId, targetProfileId, "voice");
+                window.location.href = `call?call=${callId}&role=caller`;
+            } catch (err) { showToast(dbErrorMessage(err), "error"); }
+        });
+        document.getElementById("videoCallBtn").addEventListener("click", async () => {
+            try {
+                const callId = await startCall(supabase, buildingId, targetProfileId, "video");
+                window.location.href = `call?call=${callId}&role=caller`;
+            } catch (err) { showToast(dbErrorMessage(err), "error"); }
+        });
+
+        async function loadTargetMember() {
+            if (!targetProfileId) {
+                document.getElementById("userName").textContent = "No member selected";
+                document.getElementById("avatarSlot").innerHTML = initialsAvatarHtml("?", 42);
+                return false;
+            }
+
+            const [{ data: contacts }, { data: unitRow }] = await Promise.all([
+                supabase.rpc("get_profile_contact", { p_profile_id: targetProfileId, p_building_id: buildingId }),
+                supabase.from("unit_members")
+                    .select("units:unit_id (label, number, blocks:block_id (name))")
+                    .eq("profile_id", targetProfileId)
+                    .limit(1)
+                    .maybeSingle()
+            ]);
+            const profile = contacts?.[0];
+
+            if (!profile) {
+                document.getElementById("userName").textContent = "Member not found";
+                document.getElementById("avatarSlot").innerHTML = initialsAvatarHtml("?", 42);
+                showToast("Could not load this member — they may not share a building with you.", "error");
+                return false;
+            }
+
+            targetName = profile.full_name || "Unnamed";
+            document.getElementById("userName").textContent = targetName;
+            document.getElementById("avatarSlot").innerHTML = initialsAvatarHtml(targetName, 42);
+            const unit = unitRow?.units;
+            document.getElementById("userUnit").textContent = unit ? `${unit.blocks?.name ?? ""} · ${unit.label || unit.number}` : "";
+
+            return true;
+        }
+
+        async function init() {
+            await initI18n();
+            const ctx = await requireActiveBuilding();
+            if (!ctx) return;
+            buildingId = ctx.buildingId;
+            const { data: { user } } = await supabase.auth.getUser();
+            myId = user.id;
+
+            const ok = await loadTargetMember();
+            if (!ok) return;
+
+            try {
+                conversationId = await getOrCreateConversation(supabase, buildingId, myId, targetProfileId);
+            } catch (err) {
+                showToast(dbErrorMessage(err), "error");
+                return;
+            }
+            await loadHistory();
+            subscribeRealtime();
+        }
+
+        init();
+    </script>
+</body>
+</html>

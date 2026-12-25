@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Society Directory</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/shared.css">
+
+    <style>
+        .tabs-filter-card {
+            padding: 10px 14px;
+            display: flex;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .content-card {
+            padding: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .member-profile-info { display: flex; align-items: center; gap: 12px; }
+        .resident-info h4 { font-size: 14px; font-weight: 700; margin-bottom: 2px; }
+        .resident-info p { font-size: 12px; color: var(--color-text-muted); font-weight: 500; }
+        .action-icons { display: flex; gap: 8px; }
+        .action-icon-btn {
+            width: 36px; height: 36px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 13px;
+            text-decoration: none;
+        }
+        .call-btn { background: var(--color-success-bg); color: var(--color-success); border: 1px solid var(--color-success-border); }
+        .msg-btn { background: var(--color-primary-light); color: var(--color-primary); border: 1px solid var(--color-primary-border); }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <div class="header">
+            <a href="#" id="backBtn" class="back-btn"><i class="fa-solid fa-arrow-left"></i></a>
+            <h2>Society Directory</h2>
+        </div>
+
+        <div class="card tabs-filter-card">
+            <div class="tabs-container" id="tabsContainer"></div>
+        </div>
+
+        <div id="memberListContainer"></div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { requireActiveBuilding } from "./js/auth.js";
+        import { escapeHtml, telLink, renderLoading, renderEmpty, renderError, initialsAvatarHtml } from "./js/utils.js";
+
+        let buildingId = null;
+        let allMembers = [];
+        let currentBlockId = "all";
+
+        document.getElementById("backBtn").addEventListener("click", (e) => {
+            e.preventDefault();
+            history.back();
+        });
+
+        async function loadBlocksTabs() {
+            const { data: blocks } = await supabase.from("blocks").select("id, name").eq("building_id", buildingId).order("sort_order");
+            const tabs = [{ id: "all", name: "All" }, ...(blocks ?? [])];
+            document.getElementById("tabsContainer").innerHTML = tabs.map((b) => `
+                <button class="tab-btn ${b.id === "all" ? "active" : ""}" data-block-id="${b.id}">${escapeHtml(b.name)}</button>
+            `).join("");
+        }
+
+        document.getElementById("tabsContainer").addEventListener("click", (e) => {
+            const btn = e.target.closest(".tab-btn");
+            if (!btn) return;
+            document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            currentBlockId = btn.dataset.blockId;
+            renderMembers();
+        });
+
+        async function loadMembers() {
+            const container = document.getElementById("memberListContainer");
+            renderLoading(container, 5);
+
+            // Served through get_building_directory() rather than a direct unit_members
+            // + embedded profiles join -- profiles no longer grants peers row access to
+            // email/phone/is_super_admin directly, so the directory is a SECURITY DEFINER
+            // function that returns only name/flat always, and phone only per the
+            // share-my-number / office-contact rule (vendors are excluded entirely).
+            const { data, error } = await supabase.rpc("get_building_directory", { p_building_id: buildingId });
+
+            if (error) {
+                renderError(container, "Could not load the member directory.", loadMembers);
+                return;
+            }
+
+            allMembers = data ?? [];
+            renderMembers();
+        }
+
+        function renderMembers() {
+            const container = document.getElementById("memberListContainer");
+            const filtered = currentBlockId === "all"
+                ? allMembers
+                : allMembers.filter((m) => m.block_id === currentBlockId);
+
+            if (filtered.length === 0) {
+                renderEmpty(container, "No members found.", "fa-users");
+                return;
+            }
+
+            container.innerHTML = filtered.map((m) => `
+                <div class="card content-card">
+                    <div class="member-profile-info">
+                        ${initialsAvatarHtml(m.full_name)}
+                        <div class="resident-info">
+                            <h4>${escapeHtml(m.full_name || "Unnamed")}</h4>
+                            <p>${escapeHtml(m.block_name || "")} &middot; ${escapeHtml(m.unit_label || m.unit_number)} &middot; ${escapeHtml(m.relation)}</p>
+                        </div>
+                    </div>
+                    <div class="action-icons">
+                        ${m.phone ? `<a href="${telLink(m.phone)}" class="action-icon-btn call-btn" title="Call"><i class="fa-solid fa-phone"></i></a>` : ""}
+                        <a href="chat?to=${encodeURIComponent(m.profile_id)}" class="action-icon-btn msg-btn" title="Message"><i class="fa-solid fa-comment-dots"></i></a>
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        async function init() {
+            const ctx = await requireActiveBuilding();
+            if (!ctx) return;
+            buildingId = ctx.buildingId;
+            await loadBlocksTabs();
+            await loadMembers();
+        }
+
+        init();
+    </script>
+</body>
+</html>

@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Service Request</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/shared.css">
+
+    <style>
+        .info-card { padding: 16px; margin-bottom: 16px; }
+        .ticket-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .ticket-id { font-size: 12px; font-weight: 700; color: var(--color-text-muted); }
+        .req-desc { font-size: 14px; margin-bottom: 10px; }
+        .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+        .meta-item label { font-size: 10px; color: var(--color-text-muted); display: block; }
+        .meta-item span { font-size: 12px; font-weight: 600; }
+        .photo-row { display: flex; gap: 8px; overflow-x: auto; margin-top: 10px; }
+        .photo-row img { width: 80px; height: 80px; object-fit: cover; border-radius: 10px; flex-shrink: 0; }
+
+        .vendor-card { padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .vendor-actions { display: flex; gap: 8px; }
+        .vendor-actions a, .vendor-actions button { width: 36px; height: 36px; border-radius: 50%; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; text-decoration: none; }
+
+        .timeline { margin-bottom: 16px; }
+        .timeline-item { display: flex; gap: 10px; margin-bottom: 14px; }
+        .timeline-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--color-primary); margin-top: 5px; flex-shrink: 0; }
+        .timeline-body { font-size: 12px; }
+        .timeline-time { font-size: 10px; color: var(--color-text-muted); }
+
+        .comment-box { display: flex; gap: 8px; margin-bottom: 16px; }
+        .comment-box textarea { flex: 1; border: 1px solid var(--color-border); border-radius: 10px; padding: 8px 10px; font-size: 12px; resize: none; }
+
+        .action-stack { display: flex; flex-direction: column; gap: 10px; }
+        .star-row { display: flex; gap: 6px; justify-content: center; font-size: 24px; margin-bottom: 14px; }
+        .star-row i { cursor: pointer; color: #cbd5e1; }
+        .star-row i.filled { color: #f59e0b; }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <div class="header">
+            <a href="#" id="backBtn" class="back-btn"><i class="fa-solid fa-arrow-left"></i></a>
+            <h2>Service Request</h2>
+        </div>
+
+        <div class="card info-card">
+            <div class="ticket-row">
+                <span class="ticket-id" id="ticketLabel"></span>
+                <span class="badge" id="statusBadge"></span>
+            </div>
+            <div class="req-desc" id="descText"></div>
+            <div class="meta-grid">
+                <div class="meta-item"><label>Category</label><span id="categoryText"></span></div>
+                <div class="meta-item"><label>Priority</label><span id="priorityText"></span></div>
+                <div class="meta-item"><label>Unit</label><span id="unitText"></span></div>
+                <div class="meta-item"><label>Preferred Time</label><span id="preferredText"></span></div>
+                <div class="meta-item" id="costRow" style="display:none;"><label>Cost</label><span id="costText"></span></div>
+                <div class="meta-item" id="ratingRow" style="display:none;"><label>Rating</label><span id="ratingText"></span></div>
+            </div>
+            <div class="photo-row" id="photoRow"></div>
+        </div>
+
+        <div class="card vendor-card" id="vendorCard" style="display:none;">
+            <div>
+                <div style="font-size:12px;color:var(--color-text-muted);" id="vendorCardLabel">Assigned to</div>
+                <div style="font-size:13px;font-weight:700;" id="vendorName"></div>
+            </div>
+            <div class="vendor-actions">
+                <a href="#" id="contactCallBtn" style="background:var(--color-success-bg);color:var(--color-success);"><i class="fa-solid fa-phone"></i></a>
+                <a href="#" id="contactChatBtn" style="background:var(--color-primary-light);color:var(--color-primary);"><i class="fa-solid fa-comment"></i></a>
+            </div>
+        </div>
+
+        <h4 class="section-title">Timeline</h4>
+        <div class="timeline" id="timeline"></div>
+
+        <form class="comment-box" id="commentForm">
+            <textarea id="commentInput" rows="1" placeholder="Add a comment..." required></textarea>
+            <button type="submit" class="btn btn-primary" style="width:auto;padding:0 16px;">Send</button>
+        </form>
+
+        <div class="action-stack" id="actionStack"></div>
+    </div>
+
+    <!-- Assign vendor modal -->
+    <div class="modal-overlay" id="assignModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Assign Vendor</h3>
+                <button class="close-btn" onclick="document.getElementById('assignModal').classList.remove('active')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="vendorPickList"></div>
+        </div>
+    </div>
+
+    <!-- Mark completed modal -->
+    <div class="modal-overlay" id="completeModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Mark Completed</h3>
+                <button class="close-btn" onclick="document.getElementById('completeModal').classList.remove('active')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="form-group"><label>Cost (₹)</label><input type="number" id="completeCost" min="0"></div>
+            <div class="form-group"><label>Completion Photo (required)</label><input type="file" id="completePhoto" accept="image/*" required></div>
+            <button class="btn btn-primary" id="confirmCompleteBtn">Submit</button>
+        </div>
+    </div>
+
+    <!-- Confirm & rate modal -->
+    <div class="modal-overlay" id="rateModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Confirm &amp; Rate</h3>
+                <button class="close-btn" onclick="document.getElementById('rateModal').classList.remove('active')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="star-row" id="starRow">
+                <i class="fa-solid fa-star" data-val="1"></i><i class="fa-solid fa-star" data-val="2"></i>
+                <i class="fa-solid fa-star" data-val="3"></i><i class="fa-solid fa-star" data-val="4"></i>
+                <i class="fa-solid fa-star" data-val="5"></i>
+            </div>
+            <div class="form-group"><label>Comment (optional)</label><textarea id="ratingComment" rows="2"></textarea></div>
+            <button class="btn btn-primary" id="confirmRateBtn">Confirm</button>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { requireActiveBuilding, getActiveRole } from "./js/auth.js";
+        import { escapeHtml, telLink, showToast, formatIST, dbErrorMessage } from "./js/utils.js";
+        import { getOrCreateConversation, startCall } from "./js/messaging.js";
+        import { notify } from "./js/push.js";
+        import { initI18n } from "./js/i18n.js";
+
+        const requestId = new URLSearchParams(window.location.search).get("id");
+        let buildingId = null;
+        let myId = null;
+        let request = null;
+        let amAdmin = false;
+        let myVendor = null;
+        let isVendorHere = false;
+        let selectedRating = 0;
+
+        document.getElementById("backBtn").addEventListener("click", (e) => { e.preventDefault(); history.back(); });
+
+        document.getElementById("contactChatBtn").addEventListener("click", async (e) => {
+            e.preventDefault();
+            const profileId = e.currentTarget.dataset.profileId;
+            if (!profileId) return;
+            try {
+                await getOrCreateConversation(supabase, buildingId, myId, profileId);
+                window.location.href = `chat?to=${profileId}`;
+            } catch (err) { showToast(dbErrorMessage(err), "error"); }
+        });
+
+        function statusBadgeClass(status) {
+            if (["confirmed"].includes(status)) return "badge-success";
+            if (["cancelled"].includes(status)) return "badge-danger";
+            if (["completed"].includes(status)) return "badge-info";
+            return "badge-pending";
+        }
+
+        async function logStatusChange(status) {
+            await supabase.from("service_updates").insert({ service_request_id: requestId, actor_id: myId, update_type: "status_change", status });
+        }
+
+        async function loadRequest() {
+            const { data, error } = await supabase
+                .from("service_requests")
+                .select(`
+                    *, service_categories:category_id (name, icon),
+                    units:unit_id (label, number),
+                    vendors:vendor_id (id, name, phone, profile_id)
+                `)
+                .eq("id", requestId)
+                .maybeSingle();
+
+            if (error || !data) { showToast("Request not found.", "error"); return; }
+            request = data;
+            render();
+        }
+
+        async function render() {
+            isVendorHere = !!(myVendor && request.vendor_id === myVendor.id);
+            document.getElementById("ticketLabel").textContent = `SR-${String(request.ticket_seq).padStart(5, "0")}`;
+            const badge = document.getElementById("statusBadge");
+            badge.textContent = request.status;
+            badge.className = `badge ${statusBadgeClass(request.status)}`;
+            document.getElementById("descText").textContent = request.description;
+            document.getElementById("categoryText").textContent = request.service_categories?.name || "-";
+            document.getElementById("priorityText").textContent = request.priority;
+            document.getElementById("unitText").textContent = request.units ? (request.units.label || request.units.number) : "Whole building";
+            document.getElementById("preferredText").textContent = request.preferred_time ? formatIST(request.preferred_time) : "Anytime";
+
+            if (request.cost != null) {
+                document.getElementById("costRow").style.display = "block";
+                document.getElementById("costText").textContent = `₹${request.cost}`;
+            }
+            if (request.rating != null) {
+                document.getElementById("ratingRow").style.display = "block";
+                document.getElementById("ratingText").textContent = "★".repeat(request.rating) + "☆".repeat(5 - request.rating);
+            }
+
+            if (isVendorHere) {
+                // The assigned vendor viewing their own job has nobody useful to
+                // contact in the "Assigned to" card (that's themselves) -- show who
+                // to contact instead: the resident/admin who filed it.
+                const { data: contact } = await supabase.rpc("get_service_request_contact", { p_service_request_id: requestId });
+                const customer = contact?.[0];
+                if (customer) {
+                    document.getElementById("vendorCard").style.display = "flex";
+                    document.getElementById("vendorCardLabel").textContent = "Requested by";
+                    document.getElementById("vendorName").textContent = customer.full_name;
+                    const chatBtn = document.getElementById("contactChatBtn");
+                    chatBtn.style.display = "flex";
+                    chatBtn.dataset.profileId = customer.id;
+                    if (customer.phone) {
+                        document.getElementById("contactCallBtn").style.display = "flex";
+                        document.getElementById("contactCallBtn").href = telLink(customer.phone);
+                    } else {
+                        document.getElementById("contactCallBtn").style.display = "none";
+                    }
+                } else {
+                    document.getElementById("vendorCard").style.display = "none";
+                }
+            } else if (request.vendors) {
+                document.getElementById("vendorCard").style.display = "flex";
+                document.getElementById("vendorCardLabel").textContent = "Assigned to";
+                document.getElementById("vendorName").textContent = request.vendors.name;
+                document.getElementById("contactCallBtn").style.display = "flex";
+                if (request.vendors.phone) document.getElementById("contactCallBtn").href = telLink(request.vendors.phone);
+                const chatBtn = document.getElementById("contactChatBtn");
+                if (request.vendors.profile_id) {
+                    chatBtn.style.display = "flex";
+                    chatBtn.dataset.profileId = request.vendors.profile_id;
+                } else {
+                    chatBtn.style.display = "none";
+                }
+            } else {
+                document.getElementById("vendorCard").style.display = "none";
+            }
+
+            await loadTimeline();
+            renderActions();
+        }
+
+        async function loadTimeline() {
+            const { data } = await supabase
+                .from("service_updates")
+                .select("*")
+                .eq("service_request_id", requestId)
+                .order("created_at", { ascending: true });
+
+            const actorIds = [...new Set((data ?? []).map((u) => u.actor_id).filter(Boolean))];
+            const { data: names } = actorIds.length
+                ? await supabase.rpc("get_profile_names", { p_profile_ids: actorIds })
+                : { data: [] };
+            const nameById = new Map((names ?? []).map((n) => [n.id, n.full_name]));
+            (data ?? []).forEach((u) => { u.actor = { full_name: nameById.get(u.actor_id) }; });
+
+            const timeline = document.getElementById("timeline");
+            const photoRow = document.getElementById("photoRow");
+            photoRow.innerHTML = "";
+
+            timeline.innerHTML = (await Promise.all((data ?? []).map(async (u) => {
+                let photoHtml = "";
+                if (u.photo_path) {
+                    const { data: signed } = await supabase.storage.from("service-photos").createSignedUrl(u.photo_path, 300);
+                    if (signed?.signedUrl) {
+                        photoHtml = `<img src="${signed.signedUrl}" style="max-width:120px;border-radius:8px;margin-top:6px;display:block;">`;
+                        photoRow.innerHTML += `<img src="${signed.signedUrl}" alt="photo">`;
+                    }
+                }
+                const text = u.update_type === "status_change"
+                    ? `<strong>${escapeHtml(u.actor?.full_name || "Someone")}</strong> changed status to <strong>${escapeHtml(u.status)}</strong>`
+                    : `<strong>${escapeHtml(u.actor?.full_name || "Someone")}</strong>: ${escapeHtml(u.comment || "")}`;
+                return `
+                    <div class="timeline-item">
+                        <div class="timeline-dot"></div>
+                        <div class="timeline-body">
+                            ${text}
+                            ${photoHtml}
+                            <div class="timeline-time">${formatIST(u.created_at)}</div>
+                        </div>
+                    </div>
+                `;
+            }))).join("");
+        }
+
+        document.getElementById("commentForm").addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const text = document.getElementById("commentInput").value.trim();
+            if (!text) return;
+            await supabase.from("service_updates").insert({ service_request_id: requestId, actor_id: myId, update_type: "comment", comment: text });
+            document.getElementById("commentInput").value = "";
+            loadTimeline();
+        });
+
+        function renderActions() {
+            const stack = document.getElementById("actionStack");
+            stack.innerHTML = "";
+            const isCreator = request.created_by === myId;
+
+            if (amAdmin && ["open", "reopened"].includes(request.status)) {
+                addAction(stack, "Assign Vendor", "btn-primary", openAssignModal);
+            }
+            if (amAdmin && !["completed", "confirmed", "cancelled"].includes(request.status)) {
+                addAction(stack, "Cancel Request", "btn-reject", () => updateStatus("cancelled"));
+            }
+            if (isVendorHere) {
+                if (request.status === "assigned") addAction(stack, "Accept Job", "btn-approve", () => updateStatus("accepted", { accepted_at: new Date().toISOString() }));
+                if (request.status === "accepted") addAction(stack, "On My Way", "btn-primary", () => updateStatus("on_the_way", { on_the_way_at: new Date().toISOString() }));
+                if (request.status === "on_the_way") addAction(stack, "Start Work", "btn-primary", () => updateStatus("in_progress", { in_progress_at: new Date().toISOString() }));
+                if (request.status === "in_progress") addAction(stack, "Mark Completed", "btn-approve", () => document.getElementById("completeModal").classList.add("active"));
+            }
+            if (isCreator && request.status === "completed") {
+                addAction(stack, "Confirm & Rate", "btn-approve", () => document.getElementById("rateModal").classList.add("active"));
+                addAction(stack, "Reopen", "btn-reject", () => updateStatus("reopened", { reopened_count: (request.reopened_count || 0) + 1 }));
+            }
+        }
+
+        function addAction(stack, label, cls, handler) {
+            const btn = document.createElement("button");
+            btn.className = `btn ${cls}`;
+            btn.textContent = label;
+            btn.addEventListener("click", handler);
+            stack.appendChild(btn);
+        }
+
+        async function updateStatus(status, extra = {}) {
+            const { error } = await supabase.from("service_requests").update({ status, ...extra }).eq("id", requestId);
+            if (error) { showToast(error.message, "error"); return; }
+            await logStatusChange(status);
+
+            if (status === "cancelled" || ["accepted", "on_the_way", "in_progress"].includes(status)) notify("service_request_update", requestId);
+
+            showToast("Updated.", "success");
+            await loadRequest();
+        }
+
+        document.getElementById("confirmCompleteBtn").addEventListener("click", async () => {
+            const file = document.getElementById("completePhoto").files[0];
+            if (!file) { showToast("Completion photo is required.", "error"); return; }
+            const cost = document.getElementById("completeCost").value || null;
+
+            const photoPath = `${requestId}/${crypto.randomUUID()}.jpg`;
+            const { error: uploadErr } = await supabase.storage.from("service-photos").upload(photoPath, file, { contentType: file.type || "image/jpeg" });
+            if (uploadErr) { showToast(uploadErr.message, "error"); return; }
+
+            const { error } = await supabase.from("service_requests").update({
+                status: "completed", completed_at: new Date().toISOString(), cost
+            }).eq("id", requestId);
+            if (error) { showToast(error.message, "error"); return; }
+
+            await supabase.from("service_updates").insert({
+                service_request_id: requestId, actor_id: myId, update_type: "status_change", status: "completed", photo_path: photoPath
+            });
+
+            notify("service_request_update", requestId);
+            document.getElementById("completeModal").classList.remove("active");
+            showToast("Marked completed.", "success");
+            await loadRequest();
+        });
+
+        document.getElementById("starRow").addEventListener("click", (e) => {
+            const star = e.target.closest("i");
+            if (!star) return;
+            selectedRating = parseInt(star.dataset.val, 10);
+            document.querySelectorAll("#starRow i").forEach((s) => s.classList.toggle("filled", parseInt(s.dataset.val, 10) <= selectedRating));
+        });
+
+        document.getElementById("confirmRateBtn").addEventListener("click", async () => {
+            if (!selectedRating) { showToast("Pick a star rating.", "error"); return; }
+            const { error } = await supabase.from("service_requests").update({
+                status: "confirmed", confirmed_at: new Date().toISOString(),
+                rating: selectedRating, rating_comment: document.getElementById("ratingComment").value || null
+            }).eq("id", requestId);
+            if (error) { showToast(error.message, "error"); return; }
+            await logStatusChange("confirmed");
+            notify("service_request_update", requestId);
+            document.getElementById("rateModal").classList.remove("active");
+            showToast("Confirmed.", "success");
+            await loadRequest();
+        });
+
+        async function openAssignModal() {
+            const { data } = await supabase.from("vendors").select("*").eq("building_id", buildingId).eq("active", true);
+            document.getElementById("vendorPickList").innerHTML = (data ?? []).map((v) => `
+                <div class="search-result-row" style="display:flex;justify-content:space-between;align-items:center;padding:10px;border:1px solid var(--color-border);border-radius:10px;margin-bottom:8px;">
+                    <div><div style="font-size:13px;font-weight:600;">${escapeHtml(v.name)}</div><div style="font-size:11px;color:var(--color-text-muted);">${escapeHtml((v.categories || []).join(", "))}</div></div>
+                    <button class="btn btn-primary pick-vendor-btn" style="width:auto;padding:6px 12px;" data-vendor-id="${v.id}">Assign</button>
+                </div>
+            `).join("") || `<p class="occupant-empty">No vendors added yet — add one from Service Requests admin page.</p>`;
+            document.getElementById("assignModal").classList.add("active");
+        }
+
+        document.getElementById("vendorPickList").addEventListener("click", async (e) => {
+            const btn = e.target.closest(".pick-vendor-btn");
+            if (!btn) return;
+            const { error } = await supabase.from("service_requests").update({
+                vendor_id: btn.dataset.vendorId, assigned_by: myId, assigned_at: new Date().toISOString(), status: "assigned"
+            }).eq("id", requestId);
+            if (error) { showToast(error.message, "error"); return; }
+            await logStatusChange("assigned");
+            notify("service_request_update", requestId);
+            document.getElementById("assignModal").classList.remove("active");
+            showToast("Vendor assigned.", "success");
+            await loadRequest();
+        });
+
+        async function init() {
+            await initI18n();
+            const ctx = await requireActiveBuilding();
+            if (!ctx) return;
+            buildingId = ctx.buildingId;
+            const { data: { user } } = await supabase.auth.getUser();
+            myId = user.id;
+            amAdmin = ["admin", "committee", "super_admin"].includes(ctx.role);
+
+            const { data: vendorRow } = await supabase.from("vendors").select("*").eq("building_id", buildingId).eq("profile_id", myId).maybeSingle();
+            myVendor = vendorRow;
+
+            await loadRequest();
+        }
+
+        init();
+    </script>
+</body>
+</html>

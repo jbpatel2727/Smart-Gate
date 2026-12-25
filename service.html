@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Service Requests</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/shared.css">
+
+    <style>
+        .header { justify-content: space-between; }
+        .add-icon-btn { background: var(--color-primary); color: #fff; width: 34px; height: 34px; border-radius: 50%; border: none; font-size: 13px; cursor: pointer; }
+        .top-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+        .top-tabs button { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid var(--color-border); background: #fff; font-size: 12px; font-weight: 700; cursor: pointer; }
+        .top-tabs button.active { background: var(--color-primary); color: #fff; border-color: var(--color-primary); }
+        [data-panel] { display: none; }
+        [data-panel].active { display: block; }
+
+        .req-card { padding: 14px; margin-bottom: 10px; cursor: pointer; }
+        .req-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+        .req-ticket { font-size: 11px; color: var(--color-text-muted); font-weight: 600; }
+        .req-desc { font-size: 13px; margin-top: 4px; }
+
+        .vendor-row { padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 10px; }
+        .link-account-btn { background: none; border: 1px dashed var(--color-primary); color: var(--color-primary); font-size: 10px; font-weight: 600; padding: 5px 8px; border-radius: 8px; cursor: pointer; white-space: nowrap; }
+        .search-result-row { display: flex; justify-content: space-between; align-items: center; padding: 10px; border: 1px solid var(--color-border); border-radius: 10px; margin-bottom: 8px; }
+        .sched-row { padding: 12px 14px; margin-bottom: 10px; }
+        .sched-row.due-soon { border-color: #fcd34d; background: #fffbeb; }
+        .sched-top { display: flex; justify-content: space-between; align-items: center; }
+        .mark-serviced-btn { background: var(--color-success); color: #fff; border: none; padding: 6px 10px; border-radius: 8px; font-size: 11px; font-weight: 600; cursor: pointer; }
+
+        .cat-chip-select { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+        .cat-chip-select span { padding: 5px 10px; border: 1px solid var(--color-border); border-radius: 16px; font-size: 11px; cursor: pointer; }
+        .cat-chip-select span.selected { background: var(--color-primary); color: #fff; border-color: var(--color-primary); }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <div class="header">
+            <div style="display:flex;align-items:center;gap:16px;">
+                <a href="admin.html" class="back-btn"><i class="fa-solid fa-arrow-left"></i></a>
+                <h2>Service Requests</h2>
+            </div>
+            <button class="add-icon-btn" id="addBtn"><i class="fa-solid fa-plus"></i></button>
+        </div>
+
+        <div class="top-tabs">
+            <button class="active" data-panel="requests">Requests</button>
+            <button data-panel="vendors">Vendors</button>
+            <button data-panel="maintenance">Maintenance</button>
+        </div>
+
+        <div data-panel="requests" class="active">
+            <div class="tabs-container" id="statusTabs" style="margin-bottom:14px;">
+                <button class="tab-btn active" data-status="all">All</button>
+                <button class="tab-btn" data-status="open">Open</button>
+                <button class="tab-btn" data-status="assigned">Assigned</button>
+                <button class="tab-btn" data-status="in_progress">In Progress</button>
+                <button class="tab-btn" data-status="completed">Completed</button>
+            </div>
+            <div id="requestList"></div>
+        </div>
+
+        <div data-panel="vendors">
+            <div id="vendorList"></div>
+        </div>
+
+        <div data-panel="maintenance">
+            <div id="maintenanceList"></div>
+        </div>
+    </div>
+
+    <!-- Add vendor modal -->
+    <div class="modal-overlay" id="addVendorModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Add Vendor</h3>
+                <button class="close-btn" onclick="document.getElementById('addVendorModal').classList.remove('active')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="form-group"><label>Name</label><input type="text" id="vendorName" required></div>
+            <div class="form-group"><label>Phone</label><input type="tel" id="vendorPhone" maxlength="10"></div>
+            <div class="form-group">
+                <label>Categories</label>
+                <div class="cat-chip-select" id="vendorCategoryChips"></div>
+            </div>
+            <button class="btn btn-primary" id="saveVendorBtn">Save</button>
+        </div>
+    </div>
+
+    <!-- Add maintenance schedule modal -->
+    <div class="modal-overlay" id="addSchedModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Add Maintenance Schedule</h3>
+                <button class="close-btn" onclick="document.getElementById('addSchedModal').classList.remove('active')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="form-group">
+                <label>Equipment</label>
+                <select id="schedType">
+                    <option value="lift">Lift</option>
+                    <option value="borewell">Borewell</option>
+                    <option value="generator">Generator</option>
+                    <option value="water_tank">Water Tank</option>
+                    <option value="fire_equipment">Fire Equipment</option>
+                    <option value="other">Other</option>
+                </select>
+            </div>
+            <div class="form-group"><label>Name</label><input type="text" id="schedName" required placeholder="e.g. Lift A - Tower 1"></div>
+            <div style="display:flex;gap:10px;">
+                <div class="form-group" style="flex:1;"><label>Last Serviced</label><input type="date" id="schedLastDate"></div>
+                <div class="form-group" style="flex:1;"><label>Interval (days)</label><input type="number" id="schedInterval" value="90"></div>
+            </div>
+            <div class="form-group"><label>Remind (days before due)</label><input type="number" id="schedReminder" value="7"></div>
+            <button class="btn btn-primary" id="saveSchedBtn">Save</button>
+        </div>
+    </div>
+
+    <!-- Link vendor account modal -->
+    <div class="modal-overlay" id="linkAccountModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Link Vendor Account</h3>
+                <button class="close-btn" onclick="document.getElementById('linkAccountModal').classList.remove('active')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <p style="font-size:11px;color:var(--color-text-muted);margin-bottom:10px;">Search approved members with the "vendor" role — the vendor must already have signed up and been approved before you can link them.</p>
+            <div class="form-group"><input type="text" id="linkSearch" placeholder="Search by name or phone"></div>
+            <div id="linkSearchResults"></div>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { requireActiveBuilding } from "./js/auth.js";
+        import { escapeHtml, renderLoading, renderEmpty, renderError, showToast, formatIST } from "./js/utils.js";
+
+        let buildingId = null;
+        let myId = null;
+        let currentPanel = "requests";
+        let currentStatus = "all";
+        let categories = [];
+        let selectedCategoryNames = new Set();
+
+        document.querySelectorAll(".top-tabs button").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                document.querySelectorAll(".top-tabs button").forEach((b) => b.classList.remove("active"));
+                btn.classList.add("active");
+                currentPanel = btn.dataset.panel;
+                document.querySelectorAll("[data-panel]").forEach((p) => p.classList.toggle("active", p.dataset.panel === currentPanel));
+                if (currentPanel === "vendors") loadVendors();
+                else if (currentPanel === "maintenance") loadMaintenance();
+                else loadRequests();
+            });
+        });
+
+        document.getElementById("statusTabs").addEventListener("click", (e) => {
+            const btn = e.target.closest(".tab-btn");
+            if (!btn) return;
+            document.querySelectorAll("#statusTabs .tab-btn").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            currentStatus = btn.dataset.status;
+            loadRequests();
+        });
+
+        document.getElementById("addBtn").addEventListener("click", () => {
+            if (currentPanel === "vendors") {
+                document.getElementById("vendorCategoryChips").innerHTML = categories.map((c) => `<span data-name="${escapeHtml(c.name)}">${escapeHtml(c.name)}</span>`).join("");
+                selectedCategoryNames = new Set();
+                document.getElementById("vendorName").value = "";
+                document.getElementById("vendorPhone").value = "";
+                document.getElementById("addVendorModal").classList.add("active");
+            } else if (currentPanel === "maintenance") {
+                document.getElementById("addSchedModal").classList.add("active");
+            } else {
+                window.location.href = "complaint.html";
+            }
+        });
+
+        // ---------- Requests ----------
+        async function loadRequests() {
+            const container = document.getElementById("requestList");
+            renderLoading(container, 4);
+            let query = supabase
+                .from("service_requests")
+                .select("id, ticket_seq, description, status, priority, created_at, service_categories:category_id (name), units:unit_id (label, number)")
+                .eq("building_id", buildingId)
+                .order("created_at", { ascending: false });
+            if (currentStatus !== "all") query = query.eq("status", currentStatus);
+
+            const { data, error } = await query;
+            if (error) { renderError(container, "Could not load requests.", loadRequests); return; }
+            if (data.length === 0) { renderEmpty(container, "No requests found.", "fa-clipboard-list"); return; }
+
+            container.innerHTML = data.map((r) => `
+                <div class="card req-card" data-id="${r.id}">
+                    <div class="req-top">
+                        <div>
+                            <div class="req-ticket">SR-${String(r.ticket_seq).padStart(5, "0")} &middot; ${escapeHtml(r.service_categories?.name || "")}</div>
+                            <div class="req-desc">${escapeHtml(r.description)}</div>
+                        </div>
+                        <span class="badge badge-${r.status === "confirmed" ? "success" : r.status === "cancelled" ? "danger" : "pending"}">${escapeHtml(r.status)}</span>
+                    </div>
+                    <div style="font-size:10px;color:var(--color-text-muted);margin-top:8px;">${escapeHtml(r.units?.label || r.units?.number || "Whole building")} &middot; ${formatIST(r.created_at)}</div>
+                </div>
+            `).join("");
+        }
+
+        document.getElementById("requestList").addEventListener("click", (e) => {
+            const card = e.target.closest(".req-card");
+            if (card) window.location.href = `service-details?id=${card.dataset.id}`;
+        });
+
+        // ---------- Vendors ----------
+        async function loadVendors() {
+            const container = document.getElementById("vendorList");
+            renderLoading(container, 3);
+            const { data, error } = await supabase.from("vendors").select("*").eq("building_id", buildingId).order("name");
+            if (error) { renderError(container, "Could not load vendors.", loadVendors); return; }
+            if (data.length === 0) { renderEmpty(container, "No vendors added yet.", "fa-users-gear"); return; }
+
+            container.innerHTML = data.map((v) => `
+                <div class="card vendor-row" data-id="${v.id}">
+                    <div>
+                        <div style="font-size:13px;font-weight:700;">${escapeHtml(v.name)}</div>
+                        <div style="font-size:11px;color:var(--color-text-muted);">${escapeHtml(v.phone || "")} &middot; ${escapeHtml((v.categories || []).join(", "))}</div>
+                    </div>
+                    ${v.profile_id
+                        ? `<span class="badge badge-success">account linked</span>`
+                        : `<button class="link-account-btn" data-id="${v.id}">Link Account</button>`}
+                </div>
+            `).join("");
+        }
+
+        let linkingVendorId = null;
+        let vendorMembersCache = null;
+
+        document.getElementById("vendorList").addEventListener("click", (e) => {
+            const btn = e.target.closest(".link-account-btn");
+            if (!btn) return;
+            linkingVendorId = btn.dataset.id;
+            document.getElementById("linkSearch").value = "";
+            document.getElementById("linkSearchResults").innerHTML = "";
+            document.getElementById("linkAccountModal").classList.add("active");
+        });
+
+        document.getElementById("linkSearch").addEventListener("input", async (e) => {
+            if (!vendorMembersCache) {
+                const { data } = await supabase
+                    .from("building_members")
+                    .select("profiles:profile_id (id, full_name, phone)")
+                    .eq("building_id", buildingId)
+                    .eq("status", "approved")
+                    .eq("role", "vendor");
+                vendorMembersCache = (data ?? []).map((r) => r.profiles).filter(Boolean);
+            }
+            const query = e.target.value.trim().toLowerCase();
+            const matches = query
+                ? vendorMembersCache.filter((m) => (m.full_name || "").toLowerCase().includes(query) || (m.phone || "").includes(query))
+                : vendorMembersCache;
+
+            document.getElementById("linkSearchResults").innerHTML = matches.map((m) => `
+                <div class="search-result-row">
+                    <div>
+                        <div style="font-size:13px;font-weight:600;">${escapeHtml(m.full_name || "Unnamed")}</div>
+                        <div style="font-size:11px;color:var(--color-text-muted);">${escapeHtml(m.phone || "")}</div>
+                    </div>
+                    <button class="btn btn-primary pick-vendor-account-btn" style="width:auto;padding:6px 12px;" data-profile-id="${m.id}">Link</button>
+                </div>
+            `).join("") || `<p class="occupant-empty">No matches.</p>`;
+        });
+
+        document.getElementById("linkSearchResults").addEventListener("click", async (e) => {
+            const btn = e.target.closest(".pick-vendor-account-btn");
+            if (!btn) return;
+            const { error } = await supabase.from("vendors").update({ profile_id: btn.dataset.profileId }).eq("id", linkingVendorId);
+            if (error) { showToast(error.message, "error"); return; }
+            document.getElementById("linkAccountModal").classList.remove("active");
+            showToast("Account linked.", "success");
+            loadVendors();
+        });
+
+        document.getElementById("vendorCategoryChips").addEventListener("click", (e) => {
+            const chip = e.target.closest("span");
+            if (!chip) return;
+            const name = chip.dataset.name;
+            if (selectedCategoryNames.has(name)) { selectedCategoryNames.delete(name); chip.classList.remove("selected"); }
+            else { selectedCategoryNames.add(name); chip.classList.add("selected"); }
+        });
+
+        document.getElementById("saveVendorBtn").addEventListener("click", async () => {
+            const name = document.getElementById("vendorName").value.trim();
+            if (!name) { showToast("Enter a name.", "error"); return; }
+            const digits = document.getElementById("vendorPhone").value.replace(/\D/g, "");
+            const { error } = await supabase.from("vendors").insert({
+                building_id: buildingId,
+                name,
+                phone: digits.length === 10 ? `+91${digits}` : null,
+                categories: [...selectedCategoryNames]
+            });
+            if (error) { showToast(error.message, "error"); return; }
+            document.getElementById("addVendorModal").classList.remove("active");
+            showToast("Vendor added.", "success");
+            loadVendors();
+        });
+
+        // ---------- Maintenance ----------
+        async function loadMaintenance() {
+            const container = document.getElementById("maintenanceList");
+            renderLoading(container, 3);
+            const { data, error } = await supabase.from("maintenance_schedules").select("*").eq("building_id", buildingId).order("next_due_date");
+            if (error) { renderError(container, "Could not load schedules.", loadMaintenance); return; }
+            if (data.length === 0) { renderEmpty(container, "No maintenance schedules yet.", "fa-screwdriver-wrench"); return; }
+
+            const today = new Date();
+            container.innerHTML = data.map((s) => {
+                const due = new Date(s.next_due_date);
+                const daysLeft = Math.round((due - today) / 86400000);
+                const dueSoon = daysLeft <= s.reminder_days_before;
+                return `
+                    <div class="card sched-row ${dueSoon ? "due-soon" : ""}" data-id="${s.id}" data-interval="${s.interval_days}">
+                        <div class="sched-top">
+                            <div>
+                                <div style="font-size:13px;font-weight:700;">${escapeHtml(s.name)}</div>
+                                <div style="font-size:11px;color:var(--color-text-muted);">${escapeHtml(s.equipment_type)} &middot; due ${s.next_due_date}${dueSoon ? ` <strong style="color:#b45309;">(${daysLeft <= 0 ? "overdue" : daysLeft + "d left"})</strong>` : ""}</div>
+                            </div>
+                            <button class="mark-serviced-btn" data-id="${s.id}" data-interval="${s.interval_days}">Mark Serviced</button>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        document.getElementById("maintenanceList").addEventListener("click", async (e) => {
+            const btn = e.target.closest(".mark-serviced-btn");
+            if (!btn) return;
+            const today = new Date().toISOString().slice(0, 10);
+            const nextDue = new Date(Date.now() + parseInt(btn.dataset.interval, 10) * 86400000).toISOString().slice(0, 10);
+
+            await supabase.from("maintenance_schedules").update({ last_service_date: today, next_due_date: nextDue }).eq("id", btn.dataset.id);
+            await supabase.from("maintenance_logs").insert({ schedule_id: btn.dataset.id, building_id: buildingId, serviced_date: today, created_by: myId });
+            showToast("Marked serviced. Next due " + nextDue, "success");
+            loadMaintenance();
+        });
+
+        document.getElementById("saveSchedBtn").addEventListener("click", async () => {
+            const name = document.getElementById("schedName").value.trim();
+            if (!name) { showToast("Enter a name.", "error"); return; }
+            const lastDate = document.getElementById("schedLastDate").value || new Date().toISOString().slice(0, 10);
+            const interval = parseInt(document.getElementById("schedInterval").value || "90", 10);
+            const nextDue = new Date(new Date(lastDate).getTime() + interval * 86400000).toISOString().slice(0, 10);
+
+            const { error } = await supabase.from("maintenance_schedules").insert({
+                building_id: buildingId,
+                equipment_type: document.getElementById("schedType").value,
+                name,
+                last_service_date: lastDate,
+                interval_days: interval,
+                next_due_date: nextDue,
+                reminder_days_before: parseInt(document.getElementById("schedReminder").value || "7", 10),
+                created_by: myId
+            });
+            if (error) { showToast(error.message, "error"); return; }
+            document.getElementById("addSchedModal").classList.remove("active");
+            showToast("Schedule added.", "success");
+            loadMaintenance();
+        });
+
+        async function loadCategories() {
+            const { data } = await supabase.from("service_categories").select("*").eq("building_id", buildingId).order("sort_order");
+            categories = data ?? [];
+        }
+
+        async function init() {
+            const ctx = await requireActiveBuilding();
+            if (!ctx) return;
+            buildingId = ctx.buildingId;
+            const { data: { user } } = await supabase.auth.getUser();
+            myId = user.id;
+            await loadCategories();
+            await loadRequests();
+        }
+
+        init();
+    </script>
+</body>
+</html>

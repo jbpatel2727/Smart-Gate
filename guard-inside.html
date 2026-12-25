@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inside Now</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/shared.css">
+
+    <style>
+        .inside-row { padding: 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+        .inside-row.overstay { border: 1px solid var(--color-danger-border); background: var(--color-danger-bg); }
+        .inside-name { font-size: 13px; font-weight: 700; }
+        .inside-meta { font-size: 11px; color: var(--color-text-muted); margin-top: 2px; }
+        .overstay-tag { font-size: 10px; font-weight: 700; color: var(--color-danger); display: block; margin-top: 2px; }
+        .exit-btn { background: var(--color-danger); color: #fff; border: none; padding: 10px 16px; border-radius: 10px; font-weight: 700; font-size: 12px; cursor: pointer; flex-shrink: 0; }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <div class="header">
+            <a href="guard.html" class="back-btn"><i class="fa-solid fa-arrow-left"></i></a>
+            <h2 data-i18n="inside_now_title">Inside Now</h2>
+        </div>
+
+        <div id="insideList"></div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { requireActiveBuilding } from "./js/auth.js";
+        import { escapeHtml, renderLoading, renderEmpty, renderError, showToast, formatIST } from "./js/utils.js";
+        import { initI18n, t } from "./js/i18n.js";
+
+        let buildingId = null;
+        const OVERSTAY_MINUTES = { daily_help: 720, default: 240 };
+
+        function minutesSince(iso) {
+            return (Date.now() - new Date(iso).getTime()) / 60000;
+        }
+
+        async function loadInside() {
+            const container = document.getElementById("insideList");
+            renderLoading(container, 4);
+
+            const { data, error } = await supabase
+                .from("visits")
+                .select("id, visitor_name, visit_type, entry_at, units:unit_id (label, number)")
+                .eq("building_id", buildingId)
+                .eq("status", "inside")
+                .order("entry_at", { ascending: true });
+
+            if (error) {
+                renderError(container, "Could not load who's inside.", loadInside);
+                return;
+            }
+
+            if (data.length === 0) {
+                renderEmpty(container, "No one is inside right now.", "fa-door-closed");
+                return;
+            }
+
+            container.innerHTML = data.map((v) => {
+                const threshold = OVERSTAY_MINUTES[v.visit_type] ?? OVERSTAY_MINUTES.default;
+                const overstay = minutesSince(v.entry_at) > threshold;
+                return `
+                    <div class="card inside-row ${overstay ? "overstay" : ""}" data-id="${v.id}">
+                        <div>
+                            <div class="inside-name">${escapeHtml(v.visitor_name || "Visitor")}</div>
+                            <div class="inside-meta">${escapeHtml(v.visit_type)} &middot; ${escapeHtml(v.units?.label || v.units?.number || "")} &middot; In: ${formatIST(v.entry_at)}</div>
+                            ${overstay ? `<span class="overstay-tag"><i class="fa-solid fa-triangle-exclamation"></i> ${t("overstay_warning")}</span>` : ""}
+                        </div>
+                        <button class="exit-btn" data-id="${v.id}">${t("exit")}</button>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        document.getElementById("insideList").addEventListener("click", async (e) => {
+            const btn = e.target.closest(".exit-btn");
+            if (!btn) return;
+            const { data: { user } } = await supabase.auth.getUser();
+            const { error } = await supabase.from("visits").update({
+                status: "exited", exit_at: new Date().toISOString(), exit_by: user.id
+            }).eq("id", btn.dataset.id);
+            if (error) { showToast(error.message, "error"); return; }
+            await supabase.from("visit_events").insert({ visit_id: btn.dataset.id, event_type: "exited", actor_id: user.id });
+            showToast("Marked as exited.", "success");
+            loadInside();
+        });
+
+        function subscribeRealtime() {
+            supabase
+                .channel("guard-inside")
+                .on("postgres_changes", { event: "*", schema: "public", table: "visits" }, (payload) => {
+                    const row = payload.new?.building_id ? payload.new : payload.old;
+                    if (row?.building_id === buildingId) loadInside();
+                })
+                .subscribe();
+        }
+
+        async function init() {
+            await initI18n();
+            const ctx = await requireActiveBuilding();
+            if (!ctx) return;
+            buildingId = ctx.buildingId;
+            await loadInside();
+            subscribeRealtime();
+        }
+
+        init();
+    </script>
+</body>
+</html>

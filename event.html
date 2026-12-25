@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Society Events</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/shared.css">
+
+    <style>
+        .header { justify-content: space-between; }
+        .add-icon-btn { background: var(--color-primary); color: #fff; width: 34px; height: 34px; border-radius: 50%; border: none; font-size: 13px; cursor: pointer; }
+        .event-card { padding: 14px; margin-bottom: 12px; display: flex; gap: 12px; align-items: center; text-decoration: none; color: inherit; }
+        .event-card img { width: 56px; height: 56px; border-radius: 10px; object-fit: cover; flex-shrink: 0; background: #e2e8f0; }
+        .event-card h4 { font-size: 14px; font-weight: 700; }
+        .event-card p { font-size: 12px; color: var(--color-text-muted); margin-top: 2px; }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <div class="header">
+            <div style="display:flex;align-items:center;gap:16px;">
+                <a href="society.html" class="back-btn"><i class="fa-solid fa-arrow-left"></i></a>
+                <h2>Society Events</h2>
+            </div>
+            <button class="add-icon-btn" id="addEventBtn" style="display:none;"><i class="fa-solid fa-plus"></i></button>
+        </div>
+
+        <div class="tabs-container" style="margin-bottom:16px;" id="tabs">
+            <button class="tab-btn active" data-tab="upcoming">Upcoming</button>
+            <button class="tab-btn" data-tab="past">Past</button>
+        </div>
+
+        <div id="eventList"></div>
+    </div>
+
+    <!-- Create event modal (admin) -->
+    <div class="modal-overlay" id="createEventModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Create Event</h3>
+                <button class="close-btn" onclick="document.getElementById('createEventModal').classList.remove('active')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="form-group"><label>Name</label><input type="text" id="evName" required></div>
+            <div class="form-group"><label>Description</label><textarea id="evDesc" rows="2"></textarea></div>
+            <div class="form-group"><label>Location</label><input type="text" id="evLocation"></div>
+            <div class="form-group"><label>Date &amp; Time</label><input type="datetime-local" id="evAt" required></div>
+            <div class="form-group"><label>Seat Limit (optional)</label><input type="number" id="evSeatLimit" min="1"></div>
+            <div class="form-group"><label>Image URL (optional)</label><input type="text" id="evImage" placeholder="https://..."></div>
+            <button class="btn btn-primary" id="saveEventBtn">Create</button>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { requireActiveBuilding } from "./js/auth.js";
+        import { escapeHtml, renderLoading, renderEmpty, renderError, showToast, formatIST } from "./js/utils.js";
+
+        let buildingId = null;
+        let myId = null;
+        let amAdmin = false;
+        let currentTab = "upcoming";
+
+        document.getElementById("tabs").addEventListener("click", (e) => {
+            const btn = e.target.closest(".tab-btn");
+            if (!btn) return;
+            document.querySelectorAll("#tabs .tab-btn").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            currentTab = btn.dataset.tab;
+            loadEvents();
+        });
+
+        document.getElementById("addEventBtn").addEventListener("click", () => document.getElementById("createEventModal").classList.add("active"));
+
+        document.getElementById("saveEventBtn").addEventListener("click", async () => {
+            const name = document.getElementById("evName").value.trim();
+            const at = document.getElementById("evAt").value;
+            if (!name || !at) { showToast("Fill in required fields.", "error"); return; }
+            const { error } = await supabase.from("events").insert({
+                building_id: buildingId,
+                name,
+                description: document.getElementById("evDesc").value || null,
+                location: document.getElementById("evLocation").value || null,
+                event_at: new Date(at).toISOString(),
+                seat_limit: document.getElementById("evSeatLimit").value || null,
+                image_url: document.getElementById("evImage").value || null,
+                created_by: myId
+            });
+            if (error) { showToast(error.message, "error"); return; }
+            document.getElementById("createEventModal").classList.remove("active");
+            showToast("Event created.", "success");
+            loadEvents();
+        });
+
+        async function loadEvents() {
+            const container = document.getElementById("eventList");
+            renderLoading(container, 3);
+
+            const nowIso = new Date().toISOString();
+            let query = supabase.from("events").select("*").eq("building_id", buildingId);
+            query = currentTab === "upcoming" ? query.gte("event_at", nowIso).order("event_at", { ascending: true }) : query.lt("event_at", nowIso).order("event_at", { ascending: false });
+
+            const { data: events, error } = await query;
+            if (error) { renderError(container, "Could not load events.", loadEvents); return; }
+            if (events.length === 0) { renderEmpty(container, "No events found.", "fa-calendar-days"); return; }
+
+            const { data: bookingCounts } = await supabase.from("event_bookings").select("event_id, seats");
+            const countByEvent = {};
+            (bookingCounts ?? []).forEach((b) => { countByEvent[b.event_id] = (countByEvent[b.event_id] || 0) + b.seats; });
+
+            container.innerHTML = events.map((ev) => `
+                <a href="event-book?id=${ev.id}" class="card event-card">
+                    <img src="${ev.image_url || "https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&q=80&w=200"}" alt="${escapeHtml(ev.name)}">
+                    <div>
+                        <h4>${escapeHtml(ev.name)}</h4>
+                        <p>${escapeHtml(ev.location || "")} &middot; ${formatIST(ev.event_at)}</p>
+                        <p>${ev.seat_limit ? `${countByEvent[ev.id] || 0}/${ev.seat_limit} seats booked` : `${countByEvent[ev.id] || 0} booked`}</p>
+                    </div>
+                </a>
+            `).join("");
+        }
+
+        async function init() {
+            const ctx = await requireActiveBuilding();
+            if (!ctx) return;
+            buildingId = ctx.buildingId;
+            amAdmin = ["admin", "committee", "super_admin"].includes(ctx.role);
+            if (amAdmin) document.getElementById("addEventBtn").style.display = "flex";
+            const { data: { user } } = await supabase.auth.getUser();
+            myId = user.id;
+            await loadEvents();
+        }
+
+        init();
+    </script>
+</body>
+</html>

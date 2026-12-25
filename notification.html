@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Society Notices</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/shared.css">
+
+    <style>
+        .header { justify-content: space-between; }
+        .add-icon-btn { background: var(--color-primary); color: #fff; width: 34px; height: 34px; border-radius: 50%; border: none; font-size: 13px; cursor: pointer; }
+        .notice-card { padding: 14px; margin-bottom: 10px; cursor: pointer; position: relative; }
+        .notice-card.unread { border-left: 4px solid var(--color-success); }
+        .notice-card h5 { font-size: 13px; font-weight: 700; }
+        .notice-card p { font-size: 11px; color: var(--color-text-muted); margin-top: 2px; }
+        .poll-option-btn { display: block; width: 100%; padding: 10px 12px; margin-top: 8px; background: #f8fafc; border: 1px solid var(--color-border); border-radius: 8px; text-align: left; font-size: 13px; cursor: pointer; }
+        .poll-option-btn:hover { border-color: var(--color-primary); }
+        .poll-option-btn.my-vote { border-color: var(--color-primary); background: var(--color-primary-light); font-weight: 700; }
+        .option-row { display: flex; gap: 8px; margin-bottom: 8px; }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <div class="header">
+            <div style="display:flex;align-items:center;gap:16px;">
+                <a href="society.html" class="back-btn"><i class="fa-solid fa-arrow-left"></i></a>
+                <h2>Society Notices</h2>
+            </div>
+            <button class="add-icon-btn" id="addNoticeBtn" style="display:none;"><i class="fa-solid fa-plus"></i></button>
+        </div>
+
+        <div id="noticeList"></div>
+    </div>
+
+    <!-- Notice detail modal -->
+    <div class="modal-overlay-center" id="noticeModal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="modalTitle">Details</h3>
+                <button class="close-modal" onclick="document.getElementById('noticeModal').classList.remove('active')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="modalBody"></div>
+        </div>
+    </div>
+
+    <!-- Create notice modal (admin) -->
+    <div class="modal-overlay" id="createNoticeModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Create Notice</h3>
+                <button class="close-btn" onclick="document.getElementById('createNoticeModal').classList.remove('active')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="form-group"><label>Type</label>
+                <select id="noticeTypeInput">
+                    <option value="notice">Notice</option>
+                    <option value="acknowledgment">Acknowledgment</option>
+                    <option value="poll">Poll</option>
+                    <option value="form">Form</option>
+                </select>
+            </div>
+            <div class="form-group"><label>Category</label><input type="text" id="noticeCategory" value="General"></div>
+            <div class="form-group"><label>Title</label><input type="text" id="noticeTitle" required></div>
+            <div class="form-group"><label>Description</label><textarea id="noticeDesc" rows="3"></textarea></div>
+            <div class="form-group"><label>Location (optional)</label><input type="text" id="noticeLocation"></div>
+            <div class="form-group"><label>Date &amp; Time (optional)</label><input type="datetime-local" id="noticeEventAt"></div>
+
+            <div id="pollOptionsGroup" style="display:none;">
+                <label style="font-size:12px;font-weight:600;color:var(--color-text-muted);">Poll Options</label>
+                <div id="pollOptionRows"></div>
+                <button type="button" class="link-btn" id="addPollOptionBtn" style="background:none;border:none;color:var(--color-primary);font-size:12px;cursor:pointer;">+ Add option</button>
+            </div>
+            <div class="form-group" id="formLabelGroup" style="display:none;">
+                <label>Form Field Label</label>
+                <input type="text" id="formLabelInput" placeholder="e.g. Number of family members attending">
+            </div>
+
+            <button class="btn btn-primary" id="saveNoticeBtn" style="margin-top:14px;">Publish</button>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { requireActiveBuilding } from "./js/auth.js";
+        import { escapeHtml, renderLoading, renderEmpty, renderError, showToast, formatIST } from "./js/utils.js";
+
+        let buildingId = null;
+        let myId = null;
+        let amAdmin = false;
+        let myUnitId = null;
+        let readIds = new Set();
+
+        document.getElementById("noticeTypeInput").addEventListener("change", (e) => {
+            document.getElementById("pollOptionsGroup").style.display = e.target.value === "poll" ? "block" : "none";
+            document.getElementById("formLabelGroup").style.display = e.target.value === "form" ? "block" : "none";
+        });
+
+        function renderPollOptionRows(count) {
+            const container = document.getElementById("pollOptionRows");
+            container.innerHTML = Array.from({ length: count }).map((_, i) => `
+                <div class="option-row"><input type="text" class="poll-option-input" placeholder="Option ${i + 1}"></div>
+            `).join("");
+        }
+        renderPollOptionRows(2);
+        document.getElementById("addPollOptionBtn").addEventListener("click", () => {
+            const container = document.getElementById("pollOptionRows");
+            const div = document.createElement("div");
+            div.className = "option-row";
+            div.innerHTML = `<input type="text" class="poll-option-input" placeholder="Option">`;
+            container.appendChild(div);
+        });
+
+        document.getElementById("addNoticeBtn").addEventListener("click", () => {
+            document.getElementById("createNoticeModal").classList.add("active");
+        });
+
+        document.getElementById("saveNoticeBtn").addEventListener("click", async () => {
+            const type = document.getElementById("noticeTypeInput").value;
+            const title = document.getElementById("noticeTitle").value.trim();
+            if (!title) { showToast("Enter a title.", "error"); return; }
+
+            let pollOptions = null;
+            if (type === "poll") {
+                pollOptions = [...document.querySelectorAll(".poll-option-input")].map((i) => i.value.trim()).filter(Boolean);
+                if (pollOptions.length < 2) { showToast("Add at least 2 poll options.", "error"); return; }
+            }
+
+            const { error } = await supabase.from("notices").insert({
+                building_id: buildingId,
+                notice_type: type,
+                category: document.getElementById("noticeCategory").value || "General",
+                title,
+                description: document.getElementById("noticeDesc").value || null,
+                location: document.getElementById("noticeLocation").value || null,
+                event_at: document.getElementById("noticeEventAt").value ? new Date(document.getElementById("noticeEventAt").value).toISOString() : null,
+                poll_options: pollOptions,
+                form_label: type === "form" ? (document.getElementById("formLabelInput").value || "Response") : null,
+                created_by: myId
+            });
+            if (error) { showToast(error.message, "error"); return; }
+            document.getElementById("createNoticeModal").classList.remove("active");
+            showToast("Notice published.", "success");
+            loadNotices();
+        });
+
+        async function loadNotices() {
+            const container = document.getElementById("noticeList");
+            renderLoading(container, 3);
+
+            const [{ data: notices, error }, { data: reads }] = await Promise.all([
+                supabase.from("notices").select("*").eq("building_id", buildingId).order("created_at", { ascending: false }),
+                supabase.from("notice_responses").select("notice_id").eq("profile_id", myId).eq("response_type", "read")
+            ]);
+
+            if (error) { renderError(container, "Could not load notices.", loadNotices); return; }
+            readIds = new Set((reads ?? []).map((r) => r.notice_id));
+
+            if (notices.length === 0) { renderEmpty(container, "No notices yet.", "fa-bell"); return; }
+
+            const badgeClass = { notice: "badge-info", acknowledgment: "badge-danger", poll: "badge-pending", form: "badge-pending" };
+            container.innerHTML = notices.map((n) => `
+                <div class="card notice-card ${readIds.has(n.id) ? "" : "unread"}" data-id="${n.id}">
+                    <h5>${escapeHtml(n.title)}</h5>
+                    <p>${n.event_at ? formatIST(n.event_at) : formatIST(n.created_at)}</p>
+                    <span class="badge ${badgeClass[n.notice_type] || "badge-info"}" style="position:absolute;top:14px;right:14px;">${escapeHtml(n.notice_type)}</span>
+                </div>
+            `).join("");
+        }
+
+        document.getElementById("noticeList").addEventListener("click", (e) => {
+            const card = e.target.closest(".notice-card");
+            if (card) openNotice(card.dataset.id);
+        });
+
+        async function markRead(noticeId) {
+            if (readIds.has(noticeId)) return;
+            await supabase.from("notice_responses").insert({ notice_id: noticeId, profile_id: myId, response_type: "read" }).select().maybeSingle();
+            readIds.add(noticeId);
+        }
+
+        async function openNotice(noticeId) {
+            const { data: n } = await supabase.from("notices").select("*").eq("id", noticeId).maybeSingle();
+            if (!n) return;
+            await markRead(noticeId);
+            loadNotices();
+
+            document.getElementById("modalTitle").textContent = n.title;
+            const body = document.getElementById("modalBody");
+            const descHtml = n.description ? `<div class="notification-desc-box" style="background:#f8fafc;border:1px solid var(--color-border);padding:12px;border-radius:10px;margin-top:10px;font-size:13px;">${escapeHtml(n.description)}</div>` : "";
+            const metaHtml = `<p style="font-size:11px;color:var(--color-text-muted);margin-top:8px;">${n.location ? escapeHtml(n.location) + " &middot; " : ""}${n.event_at ? formatIST(n.event_at) : ""}</p>`;
+
+            if (n.notice_type === "poll") {
+                const { data: myVote } = await supabase.from("notice_responses").select("poll_option").eq("notice_id", noticeId).eq("response_type", "poll_vote").eq("unit_id", myUnitId).maybeSingle();
+                body.innerHTML = `${metaHtml}${descHtml}<div style="margin-top:10px;">` +
+                    (n.poll_options || []).map((opt) => `
+                        <button class="poll-option-btn ${myVote?.poll_option === opt ? "my-vote" : ""}" data-option="${escapeHtml(opt)}" ${myVote ? "disabled" : ""}>${escapeHtml(opt)}</button>
+                    `).join("") +
+                    (myVote ? `<p style="font-size:12px;color:var(--color-success);margin-top:10px;"><i class="fa-solid fa-circle-check"></i> Your unit voted: ${escapeHtml(myVote.poll_option)}</p>` : "") +
+                    `</div>`;
+                body.querySelectorAll(".poll-option-btn").forEach((btn) => btn.addEventListener("click", async () => {
+                    if (!myUnitId) { showToast("No unit linked to your account.", "error"); return; }
+                    const { error } = await supabase.from("notice_responses").insert({
+                        notice_id: noticeId, unit_id: myUnitId, profile_id: myId, response_type: "poll_vote", poll_option: btn.dataset.option
+                    });
+                    if (error) { showToast("This unit has already voted.", "error"); return; }
+                    showToast("Vote recorded.", "success");
+                    openNotice(noticeId);
+                }));
+            } else if (n.notice_type === "acknowledgment") {
+                const { data: ack } = await supabase.from("notice_responses").select("id").eq("notice_id", noticeId).eq("profile_id", myId).eq("response_type", "acknowledged").maybeSingle();
+                body.innerHTML = `${metaHtml}${descHtml}<div style="margin-top:14px;">` +
+                    (ack ? `<p style="color:var(--color-success);font-size:13px;"><i class="fa-solid fa-circle-check"></i> Acknowledged.</p>`
+                         : `<button class="btn btn-primary" id="ackBtn">I Have Read This</button>`) + `</div>`;
+                document.getElementById("ackBtn")?.addEventListener("click", async () => {
+                    await supabase.from("notice_responses").insert({ notice_id: noticeId, profile_id: myId, response_type: "acknowledged" });
+                    showToast("Acknowledged.", "success");
+                    openNotice(noticeId);
+                });
+            } else if (n.notice_type === "form") {
+                const { data: submitted } = await supabase.from("notice_responses").select("form_response").eq("notice_id", noticeId).eq("profile_id", myId).eq("response_type", "form_submit").maybeSingle();
+                body.innerHTML = `${metaHtml}${descHtml}<div style="margin-top:14px;">` +
+                    (submitted ? `<p style="color:var(--color-success);font-size:13px;"><i class="fa-solid fa-circle-check"></i> Submitted: ${escapeHtml(submitted.form_response)}</p>`
+                         : `<div class="form-group"><label>${escapeHtml(n.form_label || "Response")}</label><input type="text" id="formResponseInput"></div><button class="btn btn-primary" id="submitFormBtn">Submit</button>`) + `</div>`;
+                document.getElementById("submitFormBtn")?.addEventListener("click", async () => {
+                    const val = document.getElementById("formResponseInput").value.trim();
+                    if (!val) return;
+                    await supabase.from("notice_responses").insert({ notice_id: noticeId, profile_id: myId, response_type: "form_submit", form_response: val });
+                    showToast("Submitted.", "success");
+                    openNotice(noticeId);
+                });
+            } else {
+                body.innerHTML = `${metaHtml}${descHtml}`;
+            }
+
+            document.getElementById("noticeModal").classList.add("active");
+        }
+
+        async function init() {
+            const ctx = await requireActiveBuilding();
+            if (!ctx) return;
+            buildingId = ctx.buildingId;
+            amAdmin = ["admin", "committee", "super_admin"].includes(ctx.role);
+            if (amAdmin) document.getElementById("addNoticeBtn").style.display = "flex";
+
+            const { data: { user } } = await supabase.auth.getUser();
+            myId = user.id;
+
+            const { data: unitRow } = await supabase.from("unit_members").select("unit_id").eq("profile_id", myId).order("is_primary", { ascending: false }).limit(1).maybeSingle();
+            myUnitId = unitRow?.unit_id || null;
+
+            await loadNotices();
+        }
+
+        init();
+    </script>
+</body>
+</html>

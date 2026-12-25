@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Society Community Forum</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/shared.css">
+
+    <style>
+        .header { justify-content: space-between; }
+        .new-post-icon-btn { background: var(--color-primary); color: #fff; width: 38px; height: 38px; border-radius: 50%; border: none; font-size: 15px; cursor: pointer; }
+        .categories-container { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 20px; }
+        .cat-pill { background: #fff; border: 1px solid var(--color-border); padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; color: var(--color-text-muted); cursor: pointer; white-space: nowrap; }
+        .cat-pill.active { background: var(--color-primary); color: #fff; border-color: var(--color-primary); }
+        .post-card { padding: 16px; margin-bottom: 14px; cursor: pointer; }
+        .post-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .author-info { display: flex; align-items: center; gap: 10px; }
+        .author-details h4 { font-size: 13px; font-weight: 700; }
+        .author-details p { font-size: 11px; color: var(--color-text-muted); }
+        .post-title { font-size: 15px; font-weight: 700; margin-bottom: 6px; }
+        .post-text { font-size: 13px; color: #475569; line-height: 1.5; }
+        .post-footer { display: flex; justify-content: space-between; border-top: 1px solid #f1f5f9; padding-top: 10px; margin-top: 10px; }
+        .post-action-btn { background: none; border: none; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--color-text-muted); cursor: pointer; }
+        .post-action-btn.liked { color: #ef4444; }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <div class="header">
+            <div style="display:flex;align-items:center;gap:16px;">
+                <a href="society.html" class="back-btn"><i class="fa-solid fa-arrow-left"></i></a>
+                <h2>Society Forum</h2>
+            </div>
+            <button class="new-post-icon-btn" id="newPostBtn"><i class="fa-solid fa-plus"></i></button>
+        </div>
+
+        <div class="categories-container" id="categories">
+            <button class="cat-pill active" data-cat="All">All Posts</button>
+            <button class="cat-pill" data-cat="General">General</button>
+            <button class="cat-pill" data-cat="Maintenance">Maintenance</button>
+            <button class="cat-pill" data-cat="Events">Events &amp; Festivals</button>
+            <button class="cat-pill" data-cat="Buy/Sell">Buy &amp; Sell</button>
+        </div>
+
+        <div id="postsContainer"></div>
+    </div>
+
+    <div class="modal-overlay" id="newPostModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Create New Discussion</h3>
+                <button class="close-btn" onclick="document.getElementById('newPostModal').classList.remove('active')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="form-group"><label>Category</label>
+                <select id="postCategory">
+                    <option value="General">General</option>
+                    <option value="Maintenance">Maintenance</option>
+                    <option value="Events">Events &amp; Festivals</option>
+                    <option value="Buy/Sell">Buy &amp; Sell</option>
+                </select>
+            </div>
+            <div class="form-group"><label>Title</label><input type="text" id="postTitle" required></div>
+            <div class="form-group"><label>Message</label><textarea id="postBody" rows="4" required></textarea></div>
+            <button class="btn btn-primary" id="publishBtn">Publish Post</button>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { requireActiveBuilding } from "./js/auth.js";
+        import { escapeHtml, initialsAvatarHtml, renderLoading, renderEmpty, renderError, showToast } from "./js/utils.js";
+
+        let buildingId = null;
+        let myId = null;
+        let currentCategory = "All";
+
+        document.getElementById("categories").addEventListener("click", (e) => {
+            const btn = e.target.closest(".cat-pill");
+            if (!btn) return;
+            document.querySelectorAll(".cat-pill").forEach((b) => b.classList.remove("active"));
+            btn.classList.add("active");
+            currentCategory = btn.dataset.cat;
+            loadPosts();
+        });
+
+        document.getElementById("newPostBtn").addEventListener("click", () => document.getElementById("newPostModal").classList.add("active"));
+
+        document.getElementById("publishBtn").addEventListener("click", async () => {
+            const title = document.getElementById("postTitle").value.trim();
+            const body = document.getElementById("postBody").value.trim();
+            if (!title || !body) { showToast("Fill in title and message.", "error"); return; }
+            const { error } = await supabase.from("forum_posts").insert({
+                building_id: buildingId, author_id: myId, category: document.getElementById("postCategory").value, title, body
+            });
+            if (error) { showToast(error.message, "error"); return; }
+            document.getElementById("newPostModal").classList.remove("active");
+            document.getElementById("postTitle").value = "";
+            document.getElementById("postBody").value = "";
+            showToast("Post published.", "success");
+            loadPosts();
+        });
+
+        async function loadPosts() {
+            const container = document.getElementById("postsContainer");
+            renderLoading(container, 3);
+
+            let query = supabase
+                .from("forum_posts")
+                .select("*")
+                .eq("building_id", buildingId)
+                .order("created_at", { ascending: false });
+            if (currentCategory !== "All") query = query.eq("category", currentCategory);
+
+            const { data: posts, error } = await query;
+            if (error) { renderError(container, "Could not load posts.", loadPosts); return; }
+            if (posts.length === 0) { renderEmpty(container, "No posts in this category.", "fa-comments"); return; }
+
+            const postIds = posts.map((p) => p.id);
+            const authorIds = [...new Set(posts.map((p) => p.author_id).filter(Boolean))];
+            const [{ data: likes }, { data: comments }, { data: myLikes }, { data: authorNames }] = await Promise.all([
+                supabase.from("forum_likes").select("post_id").in("post_id", postIds),
+                supabase.from("forum_comments").select("post_id").in("post_id", postIds),
+                supabase.from("forum_likes").select("post_id").eq("profile_id", myId).in("post_id", postIds),
+                authorIds.length ? supabase.rpc("get_profile_names", { p_profile_ids: authorIds }) : Promise.resolve({ data: [] })
+            ]);
+            const nameById = new Map((authorNames ?? []).map((n) => [n.id, n.full_name]));
+            posts.forEach((p) => { p.profiles = { full_name: nameById.get(p.author_id) }; });
+            const likeCounts = {}; (likes ?? []).forEach((l) => likeCounts[l.post_id] = (likeCounts[l.post_id] || 0) + 1);
+            const commentCounts = {}; (comments ?? []).forEach((c) => commentCounts[c.post_id] = (commentCounts[c.post_id] || 0) + 1);
+            const myLikedSet = new Set((myLikes ?? []).map((l) => l.post_id));
+
+            container.innerHTML = posts.map((p) => `
+                <div class="card post-card" data-id="${p.id}">
+                    <div class="post-header">
+                        <div class="author-info">
+                            ${initialsAvatarHtml(p.profiles?.full_name, 40)}
+                            <div class="author-details"><h4>${escapeHtml(p.profiles?.full_name || "Member")}</h4><p>${escapeHtml(p.category)}</p></div>
+                        </div>
+                    </div>
+                    <div class="post-title">${escapeHtml(p.title)}</div>
+                    <p class="post-text">${escapeHtml(p.body)}</p>
+                    <div class="post-footer">
+                        <button class="post-action-btn like-btn ${myLikedSet.has(p.id) ? "liked" : ""}" data-id="${p.id}">
+                            <i class="${myLikedSet.has(p.id) ? "fa-solid" : "fa-regular"} fa-heart"></i> ${likeCounts[p.id] || 0}
+                        </button>
+                        <span class="post-action-btn"><i class="fa-regular fa-comment"></i> ${commentCounts[p.id] || 0}</span>
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        document.getElementById("postsContainer").addEventListener("click", async (e) => {
+            const likeBtn = e.target.closest(".like-btn");
+            if (likeBtn) {
+                e.stopPropagation();
+                const postId = likeBtn.dataset.id;
+                if (likeBtn.classList.contains("liked")) {
+                    await supabase.from("forum_likes").delete().eq("post_id", postId).eq("profile_id", myId);
+                } else {
+                    await supabase.from("forum_likes").insert({ post_id: postId, profile_id: myId });
+                }
+                loadPosts();
+                return;
+            }
+            const card = e.target.closest(".post-card");
+            if (card) window.location.href = `forum-details?id=${card.dataset.id}`;
+        });
+
+        async function init() {
+            const ctx = await requireActiveBuilding();
+            if (!ctx) return;
+            buildingId = ctx.buildingId;
+            const { data: { user } } = await supabase.auth.getUser();
+            myId = user.id;
+            await loadPosts();
+        }
+
+        init();
+    </script>
+</body>
+</html>

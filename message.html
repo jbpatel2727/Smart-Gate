@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat &amp; Calls</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/shared.css">
+
+    <style>
+        .call-gate-btn {
+            width: 100%;
+            padding: 18px;
+            border-radius: 16px;
+            border: none;
+            background: var(--color-primary);
+            color: #fff;
+            font-size: 16px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            cursor: pointer;
+            margin-bottom: 20px;
+        }
+        .call-gate-btn .sub { font-size: 11px; font-weight: 500; opacity: 0.9; display: block; }
+        .section-title { font-size: 13px; font-weight: 700; color: var(--color-text-muted); text-transform: uppercase; margin-bottom: 10px; }
+        .contact-card {
+            padding: 12px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+        .contact-info { display: flex; align-items: center; gap: 12px; }
+        .contact-details h5 { font-size: 13px; font-weight: 700; }
+        .contact-details p { font-size: 11px; color: var(--color-text-muted); margin-top: 2px; }
+        .action-buttons { display: flex; gap: 8px; }
+        .btn-icon { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: none; cursor: pointer; font-size: 14px; }
+        .chat-btn { background: var(--color-info-bg); color: var(--color-info); }
+        .call-btn { background: var(--color-success-bg); color: var(--color-success); }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <div class="header">
+            <a href="society.html" class="back-btn"><i class="fa-solid fa-arrow-left"></i></a>
+            <h2>Chat &amp; Calls</h2>
+        </div>
+
+        <button class="call-gate-btn" id="callGateBtn">
+            <i class="fa-solid fa-shield-halved"></i>
+            <span>CALL GATE<span class="sub" id="onDutyLabel">Checking who's on duty...</span></span>
+        </button>
+
+        <h4 class="section-title">Guards &amp; Committee</h4>
+        <div id="contactList"></div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { requireActiveBuilding } from "./js/auth.js";
+        import { escapeHtml, initialsAvatarHtml, showToast, dbErrorMessage } from "./js/utils.js";
+        import { getOrCreateConversation, startCall } from "./js/messaging.js";
+        import { initI18n } from "./js/i18n.js";
+
+        let buildingId = null;
+        let onDutyGuards = [];
+
+        async function loadOnDutyGuards() {
+            // Served through get_on_duty_guards() -- residents may know only whether a
+            // guard is on duty and who, never handover_note or past shift history, which
+            // a direct guard_shifts query would otherwise expose alongside it.
+            const { data } = await supabase.rpc("get_on_duty_guards", { p_building_id: buildingId });
+            onDutyGuards = (data ?? []).map((r) => ({ id: r.guard_id, full_name: r.full_name }));
+
+            const label = document.getElementById("onDutyLabel");
+            label.textContent = onDutyGuards.length
+                ? `${onDutyGuards[0].full_name || "Guard"} is on duty`
+                : "No guard currently clocked in — will try anyway";
+        }
+
+        document.getElementById("callGateBtn").addEventListener("click", async () => {
+            if (onDutyGuards.length === 0) {
+                showToast("No guard is currently on duty.", "error");
+                return;
+            }
+            try {
+                const callId = await startCall(supabase, buildingId, onDutyGuards[0].id, "voice");
+                const guardIds = onDutyGuards.map((g) => g.id).join(",");
+                window.location.href = `call?call=${callId}&role=caller&gate=1&guards=${guardIds}&tryIndex=0`;
+            } catch (err) { showToast(dbErrorMessage(err), "error"); }
+        });
+
+        async function loadContacts() {
+            const container = document.getElementById("contactList");
+            const { data } = await supabase.rpc("get_office_contacts", { p_building_id: buildingId });
+            const contacts = data ?? [];
+
+            if (contacts.length === 0) {
+                container.innerHTML = `<p class="state-box">No contacts yet.</p>`;
+                return;
+            }
+
+            container.innerHTML = contacts.map((c) => `
+                <div class="card contact-card" data-id="${c.profile_id}">
+                    <div class="contact-info">
+                        ${initialsAvatarHtml(c.full_name, 40)}
+                        <div class="contact-details">
+                            <h5>${escapeHtml(c.full_name || "Unnamed")}</h5>
+                            <p>${escapeHtml(c.role)}</p>
+                        </div>
+                    </div>
+                    <div class="action-buttons">
+                        <button class="btn-icon chat-btn" data-action="chat"><i class="fa-solid fa-comment"></i></button>
+                        <button class="btn-icon call-btn" data-action="call"><i class="fa-solid fa-phone"></i></button>
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        document.getElementById("contactList").addEventListener("click", async (e) => {
+            const btn = e.target.closest(".btn-icon");
+            if (!btn) return;
+            const card = e.target.closest(".contact-card");
+            const targetId = card.dataset.id;
+            const { data: { user } } = await supabase.auth.getUser();
+
+            if (btn.dataset.action === "chat") {
+                try {
+                    await getOrCreateConversation(supabase, buildingId, user.id, targetId);
+                    window.location.href = `chat?to=${targetId}`;
+                } catch (err) { showToast(dbErrorMessage(err), "error"); }
+            } else {
+                try {
+                    const callId = await startCall(supabase, buildingId, targetId, "voice");
+                    window.location.href = `call?call=${callId}&role=caller`;
+                } catch (err) { showToast(dbErrorMessage(err), "error"); }
+            }
+        });
+
+        async function init() {
+            await initI18n();
+            const ctx = await requireActiveBuilding();
+            if (!ctx) return;
+            buildingId = ctx.buildingId;
+            await loadOnDutyGuards();
+            await loadContacts();
+        }
+
+        init();
+    </script>
+</body>
+</html>

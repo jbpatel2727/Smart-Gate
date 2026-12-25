@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Address</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/shared.css">
+
+    <style>
+        .address-row {
+            padding: 14px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .address-label { font-size: 13px; font-weight: 700; }
+        .address-meta { font-size: 11px; color: var(--color-text-muted); margin-top: 2px; }
+        .primary-badge { font-size: 10px; }
+        .make-primary-btn {
+            background: none;
+            border: 1px solid var(--color-border);
+            color: var(--color-text-muted);
+            font-size: 11px;
+            font-weight: 600;
+            padding: 5px 10px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        .note-box {
+            font-size: 11px;
+            color: var(--color-text-muted);
+            padding: 10px 2px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <div class="header">
+            <a href="#" id="backBtn" class="back-btn"><i class="fa-solid fa-arrow-left"></i></a>
+            <h2>My Addresses</h2>
+        </div>
+
+        <div id="addressList"></div>
+        <p class="note-box">To link a new address, ask your building admin to assign you to a unit (Wings / Units page).</p>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { requireActiveBuilding } from "./js/auth.js";
+        import { escapeHtml, renderLoading, renderEmpty, renderError, showToast } from "./js/utils.js";
+
+        let buildingId = null;
+
+        document.getElementById("backBtn").addEventListener("click", (e) => {
+            e.preventDefault();
+            history.back();
+        });
+
+        async function loadAddresses() {
+            const container = document.getElementById("addressList");
+            renderLoading(container);
+
+            const { data: { user } } = await supabase.auth.getUser();
+            const { data, error } = await supabase
+                .from("unit_members")
+                .select("id, relation, is_primary, units:unit_id (id, label, number, building_id, blocks:block_id (name))")
+                .eq("profile_id", user.id);
+
+            if (error) {
+                renderError(container, "Could not load your addresses.", loadAddresses);
+                return;
+            }
+
+            const rows = (data ?? []).filter((r) => r.units?.building_id === buildingId);
+
+            if (rows.length === 0) {
+                renderEmpty(container, "No address linked to your account yet.", "fa-location-dot");
+                return;
+            }
+
+            container.innerHTML = rows.map((r) => `
+                <div class="card address-row" data-id="${r.id}">
+                    <div>
+                        <div class="address-label">${escapeHtml(r.units?.blocks?.name || "")} &middot; ${escapeHtml(r.units?.label || r.units?.number || "")}</div>
+                        <div class="address-meta">${escapeHtml(r.relation)} ${r.is_primary ? "&middot; <span class=\"badge badge-info primary-badge\">Primary</span>" : ""}</div>
+                    </div>
+                    ${r.is_primary ? "" : `<button class="make-primary-btn" data-id="${r.id}">Set as primary</button>`}
+                </div>
+            `).join("");
+        }
+
+        document.getElementById("addressList").addEventListener("click", async (e) => {
+            const btn = e.target.closest(".make-primary-btn");
+            if (!btn) return;
+            const { data: { user } } = await supabase.auth.getUser();
+
+            // Clear any existing primary for this profile, then set the chosen one.
+            // Two statements, not a transaction — acceptable here since worst case
+            // (both end up non-primary, or briefly two primaries) self-heals the next
+            // time the user sets a primary address, and nothing security-sensitive
+            // depends on this flag.
+            await supabase.from("unit_members").update({ is_primary: false }).eq("profile_id", user.id);
+            const { error } = await supabase.from("unit_members").update({ is_primary: true }).eq("id", btn.dataset.id);
+
+            if (error) { showToast(error.message, "error"); return; }
+            showToast("Primary address updated.", "success");
+            loadAddresses();
+        });
+
+        async function init() {
+            const ctx = await requireActiveBuilding();
+            if (!ctx) return;
+            buildingId = ctx.buildingId;
+            await loadAddresses();
+        }
+
+        init();
+    </script>
+</body>
+</html>

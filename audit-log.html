@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audit Log</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/shared.css">
+
+    <style>
+        .filter-card { padding: 14px; margin-bottom: 16px; }
+        .filter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .log-row { padding: 12px 14px; margin-bottom: 8px; font-size: 12px; }
+        .log-row .top-line { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .log-row .action { font-weight: 700; font-size: 12.5px; }
+        .log-row .meta { color: var(--color-text-muted); margin-top: 4px; }
+        .log-row .status-change { margin-top: 6px; font-family: monospace; font-size: 11px; background: #f8fafc; border-radius: 6px; padding: 4px 8px; display: inline-block; }
+        .load-more-btn { margin-top: 8px; }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <div class="header">
+            <a href="admin.html" class="back-btn"><i class="fa-solid fa-arrow-left"></i></a>
+            <h2>Audit Log</h2>
+        </div>
+
+        <div class="card filter-card">
+            <div class="filter-grid">
+                <div class="form-group">
+                    <label>Entity</label>
+                    <select id="entityFilter">
+                        <option value="">All</option>
+                        <option value="visits">Visits</option>
+                        <option value="visit_approvals">Phone Approvals</option>
+                        <option value="building_members">Members</option>
+                        <option value="blocked_people">Blocked List</option>
+                        <option value="bills">Bills</option>
+                        <option value="payments">Payments</option>
+                        <option value="buildings">Building Settings</option>
+                        <option value="gate_passes">Gate Passes</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Scope</label>
+                    <select id="scopeFilter">
+                        <option value="mine">My Building</option>
+                        <option value="platform">Platform (no building)</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div id="logList"></div>
+        <button class="btn load-more-btn" id="loadMoreBtn" style="display:none;">Load more</button>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { requireActiveBuilding, homeUrlForRole } from "./js/auth.js";
+        import { escapeHtml, renderLoading, renderEmpty, renderError, formatIST } from "./js/utils.js";
+
+        const PAGE_SIZE = 50;
+        let buildingId = null;
+        let isSuperAdmin = false;
+        let offset = 0;
+        let actorNames = new Map();
+
+        const actionLabels = {
+            visit_created: "Visit created",
+            visit_approved: "Visit approved",
+            visit_rejected: "Visit rejected",
+            visit_leave_at_gate: "Left at gate",
+            visit_entry: "Visitor entry",
+            visit_exit: "Visitor exit",
+            visit_status_changed: "Visit status changed",
+            phone_approval_approved: "Phone approval: approved",
+            phone_approval_rejected: "Phone approval: rejected",
+            member_updated: "Member role/status updated",
+            blocked_added: "Added to blocked list",
+            blocked_removed: "Removed from blocked list",
+            bill_created: "Bill created",
+            bill_status_changed: "Bill status changed",
+            payment_confirmed: "Payment confirmed",
+            payment_rejected: "Payment rejected",
+            payment_pending: "Payment set pending",
+            building_settings_updated: "Building settings updated",
+            gate_pass_created: "Gate pass created",
+            gate_pass_status_changed: "Gate pass status changed"
+        };
+
+        async function fetchActorNames(actorIds) {
+            const unknown = actorIds.filter((id) => id && !actorNames.has(id));
+            if (unknown.length === 0) return;
+            const { data } = await supabase.from("profiles").select("id, full_name").in("id", unknown);
+            (data ?? []).forEach((p) => actorNames.set(p.id, p.full_name || "(unnamed)"));
+        }
+
+        function statusChangeHtml(row) {
+            const before = row.before?.status;
+            const after = row.after?.status;
+            if (before !== undefined && after !== undefined) {
+                return `<div class="status-change">${escapeHtml(String(before))} &rarr; ${escapeHtml(String(after))}</div>`;
+            }
+            if (after !== undefined) {
+                return `<div class="status-change">${escapeHtml(String(after))}</div>`;
+            }
+            return "";
+        }
+
+        async function loadLogs(reset) {
+            const container = document.getElementById("logList");
+            if (reset) { offset = 0; renderLoading(container, 4); }
+
+            const scope = document.getElementById("scopeFilter").value;
+            const entity = document.getElementById("entityFilter").value;
+
+            let query = supabase.from("audit_logs").select("*").order("created_at", { ascending: false }).range(offset, offset + PAGE_SIZE - 1);
+            if (scope === "platform") {
+                query = query.is("building_id", null);
+            } else {
+                query = query.eq("building_id", buildingId);
+            }
+            if (entity) query = query.eq("entity", entity);
+
+            const { data, error } = await query;
+            if (error) { renderError(container, "Could not load audit log.", () => loadLogs(true)); return; }
+
+            if (reset && data.length === 0) { renderEmpty(container, "No audit log entries for this filter.", "fa-list-check"); document.getElementById("loadMoreBtn").style.display = "none"; return; }
+
+            await fetchActorNames(data.map((r) => r.actor_id));
+
+            const rowsHtml = data.map((row) => `
+                <div class="card log-row">
+                    <div class="top-line">
+                        <span class="action">${escapeHtml(actionLabels[row.action] || row.action)}</span>
+                        <span class="meta">${formatIST(row.created_at)}</span>
+                    </div>
+                    <div class="meta">${escapeHtml(row.entity)} &middot; ${escapeHtml(row.entity_id ?? "")}</div>
+                    <div class="meta">By: ${escapeHtml(actorNames.get(row.actor_id) || (row.actor_id ? "Unknown" : "System"))}</div>
+                    ${statusChangeHtml(row)}
+                </div>
+            `).join("");
+
+            if (reset) { container.innerHTML = rowsHtml; } else { container.insertAdjacentHTML("beforeend", rowsHtml); }
+
+            offset += data.length;
+            document.getElementById("loadMoreBtn").style.display = data.length === PAGE_SIZE ? "block" : "none";
+        }
+
+        document.getElementById("entityFilter").addEventListener("change", () => loadLogs(true));
+        document.getElementById("scopeFilter").addEventListener("change", () => loadLogs(true));
+        document.getElementById("loadMoreBtn").addEventListener("click", () => loadLogs(false));
+
+        async function init() {
+            const ctx = await requireActiveBuilding();
+            if (!ctx) return;
+            if (!["admin", "committee", "super_admin"].includes(ctx.role)) { window.location.href = homeUrlForRole(ctx.role, ctx.role === "super_admin"); return; }
+            buildingId = ctx.buildingId;
+            isSuperAdmin = ctx.role === "super_admin";
+
+            if (!isSuperAdmin) {
+                const platformOption = document.querySelector('#scopeFilter option[value="platform"]');
+                platformOption?.remove();
+            }
+
+            await loadLogs(true);
+        }
+
+        init();
+    </script>
+</body>
+</html>

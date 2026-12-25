@@ -1,0 +1,26 @@
+{
+  "name": "smartgate",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SmartGate digital gate and building management app",
+  "scripts": {
+    "serve": "npx serve -l 5500 .",
+    "test": "npm run test:security && npm run test:migration-replay && npm run test:migration-replay:live-order",
+    "test:security": "node scripts/test-security.mjs",
+    "test:migration-replay": "node scripts/test-migration-replay.mjs",
+    "test:migration-replay:live-order": "node scripts/test-migration-replay.mjs --live-order",
+    "test:send-push": "node scripts/test-send-push.mjs",
+    "test:screens": "playwright test",
+    "cap:prepare": "node scripts/sync-capacitor-www.js",
+    "cap:sync": "npm run cap:prepare && npx cap sync android",
+    "cap:open:android": "npx cap open android"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/cli": "^6.1.2",
+    "@capacitor/core": "^6.1.2",
+    "@electric-sql/pglite": "^0.6.3",
+    "@playwright/test": "^1.48.0",
+    "pg": "^8.13.0"
+  }
+}

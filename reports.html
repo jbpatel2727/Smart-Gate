@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Reports</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/shared.css">
+
+    <style>
+        .filter-card { padding: 14px; margin-bottom: 16px; }
+        .filter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .export-row { display: flex; gap: 10px; margin-bottom: 20px; }
+        .export-row .btn { font-size: 12px; padding: 10px; }
+        .metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+        .metric-card { padding: 14px; text-align: center; }
+        .metric-card .val { font-size: 22px; font-weight: 700; color: var(--color-primary); }
+        .metric-card .label { font-size: 11px; color: var(--color-text-muted); margin-top: 4px; }
+        .section-title { font-size: 15px; font-weight: 700; margin-bottom: 10px; }
+        .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        .data-table th, .data-table td { padding: 8px; border-bottom: 1px solid var(--color-border); text-align: left; }
+        .table-wrap { overflow-x: auto; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <div class="header">
+            <a href="admin.html" class="back-btn"><i class="fa-solid fa-arrow-left"></i></a>
+            <h2>Admin Reports</h2>
+        </div>
+
+        <div class="card filter-card">
+            <div class="filter-grid">
+                <div class="form-group"><label>From</label><input type="date" id="fromDate"></div>
+                <div class="form-group"><label>To</label><input type="date" id="toDate"></div>
+                <div class="form-group"><label>Unit</label><select id="unitFilter"><option value="">All Units</option></select></div>
+                <div class="form-group"><label>Visit Type</label>
+                    <select id="typeFilter">
+                        <option value="">All Types</option>
+                        <option value="guest">Guest</option><option value="delivery">Delivery</option>
+                        <option value="cab">Cab</option><option value="service">Service</option>
+                        <option value="daily_help">Daily Help</option><option value="office">Office</option><option value="other">Other</option>
+                    </select>
+                </div>
+                <div class="form-group" style="grid-column:span 2;"><label>Guard</label><select id="guardFilter"><option value="">All Guards</option></select></div>
+            </div>
+            <button class="btn btn-primary" id="applyFiltersBtn" style="margin-top:10px;">Apply Filters</button>
+        </div>
+
+        <div class="export-row">
+            <button class="btn btn-primary" id="exportExcelBtn"><i class="fa-solid fa-file-excel"></i> Export Excel</button>
+            <button class="btn" id="exportPdfBtn" style="background:#334155;color:#fff;"><i class="fa-solid fa-file-pdf"></i> Export PDF</button>
+        </div>
+
+        <div class="metric-grid">
+            <div class="card metric-card"><div class="val" id="mVisitors">0</div><div class="label">Visitors (in range)</div></div>
+            <div class="card metric-card"><div class="val" id="mInside">0</div><div class="label">Inside Now</div></div>
+            <div class="card metric-card"><div class="val" id="mRejected">0</div><div class="label">Rejected Entries</div></div>
+            <div class="card metric-card"><div class="val" id="mAvgApproval">-</div><div class="label">Avg. Approval Time</div></div>
+            <div class="card metric-card"><div class="val" id="mOpenRequests">0</div><div class="label">Open Service Requests</div></div>
+            <div class="card metric-card"><div class="val" id="mUnpaidBills">₹0</div><div class="label">Unpaid Bills (<span id="mUnpaidCount">0</span>)</div></div>
+        </div>
+
+        <h4 class="section-title">Deliveries by Company</h4>
+        <div class="table-wrap">
+            <table class="data-table" id="deliveryTable"><thead><tr><th>Company</th><th>Count</th></tr></thead><tbody></tbody></table>
+        </div>
+
+        <h4 class="section-title">Visit Log (in range)</h4>
+        <div class="table-wrap">
+            <table class="data-table" id="visitTable"><thead><tr><th>Time</th><th>Visitor</th><th>Type</th><th>Unit</th><th>Status</th><th>Guard</th></tr></thead><tbody></tbody></table>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { requireActiveBuilding, homeUrlForRole } from "./js/auth.js";
+        import { escapeHtml, showToast, formatIST } from "./js/utils.js";
+
+        let buildingId = null;
+        let buildingName = "";
+        let lastVisits = [];
+        let lastDeliveries = [];
+        let lastMetrics = {};
+
+        function todayStr() {
+            return new Date().toISOString().slice(0, 10);
+        }
+
+        async function loadFilterOptions() {
+            const { data: units } = await supabase.from("units").select("id, label, number, blocks:block_id (name)").eq("building_id", buildingId).order("number");
+            document.getElementById("unitFilter").innerHTML += (units ?? []).map((u) => `<option value="${u.id}">${escapeHtml(u.blocks?.name || "")} ${escapeHtml(u.label || u.number)}</option>`).join("");
+
+            const { data: guards } = await supabase.from("building_members").select("profiles:profile_id (id, full_name)").eq("building_id", buildingId).eq("role", "guard").eq("status", "approved");
+            document.getElementById("guardFilter").innerHTML += (guards ?? []).filter((g) => g.profiles).map((g) => `<option value="${g.profiles.id}">${escapeHtml(g.profiles.full_name || "Guard")}</option>`).join("");
+        }
+
+        function getFilters() {
+            return {
+                from: document.getElementById("fromDate").value || todayStr(),
+                to: document.getElementById("toDate").value || todayStr(),
+                unit: document.getElementById("unitFilter").value,
+                type: document.getElementById("typeFilter").value,
+                guard: document.getElementById("guardFilter").value
+            };
+        }
+
+        async function runReport() {
+            const f = getFilters();
+            const fromIso = new Date(f.from + "T00:00:00").toISOString();
+            const toIso = new Date(f.to + "T23:59:59").toISOString();
+
+            let visitsQuery = supabase.from("visits").select("*, units:unit_id (label, number), guard:created_by (full_name)")
+                .eq("building_id", buildingId).gte("created_at", fromIso).lte("created_at", toIso);
+            if (f.unit) visitsQuery = visitsQuery.eq("unit_id", f.unit);
+            if (f.type) visitsQuery = visitsQuery.eq("visit_type", f.type);
+            if (f.guard) visitsQuery = visitsQuery.eq("created_by", f.guard);
+
+            const { data: visits, error } = await visitsQuery.order("created_at", { ascending: false });
+            if (error) { showToast(error.message, "error"); return; }
+            lastVisits = visits ?? [];
+
+            const { count: insideCount } = await supabase.from("visits").select("id", { count: "exact", head: true }).eq("building_id", buildingId).eq("status", "inside");
+            const { data: openRequests } = await supabase.from("service_requests").select("id").eq("building_id", buildingId).not("status", "in", "(confirmed,cancelled)");
+            const { data: unpaidBills } = await supabase.from("bills").select("amount").eq("building_id", buildingId).eq("status", "unpaid");
+
+            const rejected = lastVisits.filter((v) => v.status === "rejected").length;
+            const answered = lastVisits.filter((v) => v.responded_at);
+            const avgMinutes = answered.length
+                ? Math.round(answered.reduce((sum, v) => sum + (new Date(v.responded_at) - new Date(v.created_at)), 0) / answered.length / 60000)
+                : null;
+
+            const deliveries = {};
+            lastVisits.filter((v) => v.visit_type === "delivery" && v.company).forEach((v) => { deliveries[v.company] = (deliveries[v.company] || 0) + 1; });
+            lastDeliveries = Object.entries(deliveries).map(([company, count]) => ({ company, count }));
+
+            const unpaidTotal = (unpaidBills ?? []).reduce((s, b) => s + Number(b.amount), 0);
+
+            lastMetrics = {
+                visitors: lastVisits.length,
+                inside: insideCount || 0,
+                rejected,
+                avgMinutes,
+                openRequests: (openRequests ?? []).length,
+                unpaidCount: (unpaidBills ?? []).length,
+                unpaidTotal
+            };
+
+            render();
+        }
+
+        function render() {
+            document.getElementById("mVisitors").textContent = lastMetrics.visitors;
+            document.getElementById("mInside").textContent = lastMetrics.inside;
+            document.getElementById("mRejected").textContent = lastMetrics.rejected;
+            document.getElementById("mAvgApproval").textContent = lastMetrics.avgMinutes != null ? `${lastMetrics.avgMinutes}m` : "-";
+            document.getElementById("mOpenRequests").textContent = lastMetrics.openRequests;
+            document.getElementById("mUnpaidBills").textContent = `₹${lastMetrics.unpaidTotal}`;
+            document.getElementById("mUnpaidCount").textContent = lastMetrics.unpaidCount;
+
+            document.querySelector("#deliveryTable tbody").innerHTML = lastDeliveries.map((d) => `<tr><td>${escapeHtml(d.company)}</td><td>${d.count}</td></tr>`).join("") || `<tr><td colspan="2">No deliveries in range.</td></tr>`;
+
+            document.querySelector("#visitTable tbody").innerHTML = lastVisits.map((v) => `
+                <tr>
+                    <td>${formatIST(v.created_at)}</td>
+                    <td>${escapeHtml(v.visitor_name || "")}</td>
+                    <td>${escapeHtml(v.visit_type)}</td>
+                    <td>${escapeHtml(v.units?.label || v.units?.number || "")}</td>
+                    <td>${escapeHtml(v.status)}</td>
+                    <td>${escapeHtml(v.guard?.full_name || "")}</td>
+                </tr>
+            `).join("") || `<tr><td colspan="6">No visits in range.</td></tr>`;
+        }
+
+        document.getElementById("applyFiltersBtn").addEventListener("click", runReport);
+
+        document.getElementById("exportExcelBtn").addEventListener("click", async () => {
+            const { utils, writeFile } = await import("https://esm.sh/xlsx@0.18.5");
+            const wb = utils.book_new();
+
+            const summarySheet = utils.json_to_sheet([{
+                "Visitors in range": lastMetrics.visitors, "Inside now": lastMetrics.inside, "Rejected": lastMetrics.rejected,
+                "Avg approval (min)": lastMetrics.avgMinutes, "Open service requests": lastMetrics.openRequests,
+                "Unpaid bills count": lastMetrics.unpaidCount, "Unpaid bills total": lastMetrics.unpaidTotal
+            }]);
+            utils.book_append_sheet(wb, summarySheet, "Summary");
+
+            if (lastDeliveries.length) utils.book_append_sheet(wb, utils.json_to_sheet(lastDeliveries), "Deliveries");
+
+            const visitRows = lastVisits.map((v) => ({
+                Time: formatIST(v.created_at), Visitor: v.visitor_name, Type: v.visit_type,
+                Unit: v.units?.label || v.units?.number || "", Status: v.status, Guard: v.guard?.full_name || ""
+            }));
+            if (visitRows.length) utils.book_append_sheet(wb, utils.json_to_sheet(visitRows), "Visits");
+
+            writeFile(wb, `smartgate-report-${todayStr()}.xlsx`);
+        });
+
+        document.getElementById("exportPdfBtn").addEventListener("click", async () => {
+            const { jsPDF } = await import("https://esm.sh/jspdf@2.5.1");
+            const doc = new jsPDF();
+            doc.setFontSize(16);
+            doc.text(buildingName || "SmartGate", 14, 16);
+            doc.setFontSize(11);
+            doc.text("Admin Report", 14, 24);
+            doc.setFontSize(9);
+            let y = 36;
+            const lines = [
+                `Visitors in range: ${lastMetrics.visitors}`,
+                `Inside now: ${lastMetrics.inside}`,
+                `Rejected entries: ${lastMetrics.rejected}`,
+                `Average approval time: ${lastMetrics.avgMinutes != null ? lastMetrics.avgMinutes + " min" : "-"}`,
+                `Open service requests: ${lastMetrics.openRequests}`,
+                `Unpaid bills: ${lastMetrics.unpaidCount} (Rs. ${lastMetrics.unpaidTotal})`
+            ];
+            lines.forEach((l) => { doc.text(l, 14, y); y += 7; });
+            y += 4;
+            doc.text("Deliveries by company:", 14, y); y += 6;
+            lastDeliveries.forEach((d) => { doc.text(`${d.company}: ${d.count}`, 18, y); y += 6; });
+            doc.save(`smartgate-report-${todayStr()}.pdf`);
+        });
+
+        async function init() {
+            const ctx = await requireActiveBuilding();
+            if (!ctx) return;
+            if (!["admin", "committee", "super_admin"].includes(ctx.role)) { window.location.href = homeUrlForRole(ctx.role, ctx.role === "super_admin"); return; }
+            buildingId = ctx.buildingId;
+
+            const { data: b } = await supabase.from("buildings").select("name").eq("id", buildingId).single();
+            buildingName = b?.name || "";
+
+            document.getElementById("fromDate").value = todayStr();
+            document.getElementById("toDate").value = todayStr();
+
+            await loadFilterOptions();
+            await runReport();
+        }
+
+        init();
+    </script>
+</body>
+</html>

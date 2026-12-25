@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Society Dashboard</title>
+    
+    <!-- Google Fonts & FontAwesome Icons -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Poppins', sans-serif;
+        }
+
+        body {
+            background-color: #f8fafc;
+            color: #1e293b;
+            display: flex;
+            justify-content: center;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 480px;
+            background-color: #f8fafc;
+            min-height: 100vh;
+            padding: 16px;
+            padding-bottom: 30px;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 20px;
+            padding-top: 8px;
+        }
+
+        .back-btn {
+            text-decoration: none;
+            color: #0f172a;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+        }
+
+        .header h2 {
+            font-size: 18px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        /* Dynamic Ads Slider */
+        .ads-slider-container {
+            position: relative;
+            background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+            border-radius: 14px;
+            padding: 16px;
+            color: #ffffff;
+            margin-bottom: 20px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.15);
+            min-height: 90px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .slide-item {
+            display: none;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        .slide-item.active {
+            display: block;
+        }
+
+        .slide-item h4 {
+            font-size: 14px;
+            font-weight: 700;
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .slide-item p {
+            font-size: 11px;
+            opacity: 0.9;
+            line-height: 1.4;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Search Bar & Live Dropdown Container */
+        .search-box {
+            position: relative;
+            margin-bottom: 20px;
+        }
+
+        .search-box input {
+            width: 100%;
+            padding: 12px 16px 12px 42px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            font-size: 13px;
+            color: #0f172a;
+            outline: none;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+        }
+
+        .search-box input:focus {
+            border-color: #2563eb;
+        }
+
+        .search-box i.search-icon {
+            position: absolute;
+            left: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #64748b;
+            font-size: 14px;
+        }
+
+        /* Live Search Results Dropdown */
+        .search-results-dropdown {
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            width: 100%;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+            max-height: 220px;
+            overflow-y: auto;
+            z-index: 99;
+            display: none;
+        }
+
+        .search-result-item {
+            padding: 10px 14px;
+            border-bottom: 1px solid #f1f5f9;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            text-decoration: none;
+        }
+
+        .search-result-item:last-child {
+            border-bottom: none;
+        }
+
+        .search-result-item:hover {
+            background: #f8fafc;
+        }
+
+        .search-result-info h6 {
+            font-size: 12px;
+            font-weight: 600;
+            color: #0f172a;
+        }
+
+        .search-result-info p {
+            font-size: 10px;
+            color: #64748b;
+        }
+
+        .search-result-tag {
+            font-size: 9px;
+            background: #eff6ff;
+            color: #2563eb;
+            padding: 2px 6px;
+            border-radius: 6px;
+            font-weight: 600;
+        }
+
+        /* Quick Menu Grid */
+        .menu-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .menu-item {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 10px 4px;
+            text-align: center;
+            text-decoration: none;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: block;
+        }
+
+        .menu-item:hover {
+            border-color: #2563eb;
+            transform: translateY(-2px);
+        }
+
+        .menu-icon {
+            width: 38px;
+            height: 38px;
+            background: #eff6ff;
+            color: #2563eb;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 6px auto;
+            font-size: 15px;
+        }
+
+        .menu-item span {
+            font-size: 10px;
+            font-weight: 600;
+            color: #334155;
+            display: block;
+            line-height: 1.2;
+        }
+
+        /* Collapsible Section Container */
+        .collapsible-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            margin-bottom: 14px;
+            overflow: hidden;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.02);
+        }
+
+        .collapsible-header {
+            padding: 14px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            background: #ffffff;
+            transition: background 0.2s;
+        }
+
+        .collapsible-header:hover {
+            background: #f8fafc;
+        }
+
+        .collapsible-header h4 {
+            font-size: 14px;
+            font-weight: 700;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .collapsible-header i.fa-chevron-down {
+            transition: transform 0.3s ease;
+            color: #64748b;
+            font-size: 12px;
+        }
+
+        .collapsible-card.active .collapsible-header i.fa-chevron-down {
+            transform: rotate(180deg);
+        }
+
+        .collapsible-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+            padding: 0 16px;
+            background: #f8fafc;
+        }
+
+        .collapsible-card.active .collapsible-content {
+            max-height: 500px;
+            padding: 12px 16px 16px 16px;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        /* Emergency Card Special Color inside Collapse */
+        .emergency-header {
+            background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%) !important;
+            border: 1px solid #fecaca;
+            border-radius: 14px;
+        }
+        .emergency-header h4 {
+            color: #dc2626 !important;
+        }
+
+        .emergency-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        .emergency-btn {
+            background: #ffffff;
+            border: 1px solid #fca5a5;
+            padding: 8px;
+            border-radius: 10px;
+            text-align: center;
+            text-decoration: none;
+            color: #991b1b;
+            font-size: 11px;
+            font-weight: 600;
+            display: block;
+        }
+
+        .emergency-btn i {
+            display: block;
+            font-size: 14px;
+            margin-bottom: 2px;
+            color: #dc2626;
+        }
+
+        /* Nearby Places List */
+        .nearby-list {
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            padding-bottom: 4px;
+        }
+
+        .nearby-card {
+            min-width: 110px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 10px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .nearby-card:hover {
+            border-color: #0d9488;
+            background: #f0fdfa;
+        }
+
+        .nearby-card i {
+            font-size: 18px;
+            color: #0d9488;
+            margin-bottom: 4px;
+        }
+
+        .nearby-card h6 {
+            font-size: 11px;
+            font-weight: 600;
+            color: #0f172a;
+        }
+
+        .nearby-card p {
+            font-size: 9px;
+            color: #64748b;
+            margin-top: 2px;
+        }
+
+        /* List Items Inside Collapsible Cards */
+        .section-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .section-item {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 8px 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .item-info h5 {
+            font-size: 12px;
+            font-weight: 600;
+            color: #0f172a;
+        }
+
+        .item-info p {
+            font-size: 10px;
+            color: #64748b;
+            margin-top: 2px;
+        }
+
+        .call-icon-btn {
+            width: 28px;
+            height: 28px;
+            background: #f0fdf4;
+            color: #16a34a;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+            font-size: 12px;
+        }
+
+        /* Modal Popup Styles */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 23, 42, 0.6);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            padding: 16px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-card {
+            background: #ffffff;
+            width: 100%;
+            max-width: 420px;
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            transform: translateY(20px);
+            transition: transform 0.3s ease;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-overlay.active .modal-card {
+            transform: translateY(0);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 10px;
+        }
+
+        .modal-header h3 {
+            font-size: 16px;
+            font-weight: 700;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .close-modal {
+            background: none;
+            border: none;
+            font-size: 18px;
+            color: #64748b;
+            cursor: pointer;
+        }
+
+        .popup-list-item {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 10px 12px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .popup-item-info h5 {
+            font-size: 12px;
+            font-weight: 600;
+            color: #0f172a;
+        }
+
+        .popup-item-info p {
+            font-size: 10px;
+            color: #64748b;
+            margin-top: 2px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        
+        <!-- HEADER -->
+        <div class="header" style="justify-content: space-between;">
+            <div style="display:flex;align-items:center;gap:16px;">
+                <a href="index.html" class="back-btn"><i class="fa-solid fa-arrow-left"></i></a>
+                <h2 id="buildingName" data-i18n="society_title">My Society</h2>
+            </div>
+            <button id="logoutBtn" style="background:none;border:none;color:#64748b;font-size:18px;cursor:pointer;" title="Log out"><i class="fa-solid fa-right-from-bracket"></i></button>
+        </div>
+
+        <!-- NOTIFICATION OPT-IN (shown only once Firebase is configured and not yet granted) -->
+        <div id="notifyBanner" style="display:none;background:#eff6ff;border:1px solid #bfdbfe;border-radius:12px;padding:12px 14px;margin-bottom:16px;align-items:center;justify-content:space-between;gap:10px;">
+            <span style="font-size:12px;color:#1e40af;"><i class="fa-solid fa-bell"></i> <span data-i18n="enable_notifications">Get notified about visitors even when the app is closed.</span></span>
+            <button id="enableNotifyBtn" data-i18n="enable" style="background:#2563eb;color:#fff;border:none;padding:8px 12px;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap;">Enable</button>
+        </div>
+
+        <!-- SOS -->
+        <button id="sosBtn" style="width:100%;background:#dc2626;color:#fff;border:none;border-radius:14px;padding:14px;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;margin-bottom:20px;box-shadow:0 4px 12px rgba(220,38,38,0.3);">
+            <i class="fa-solid fa-triangle-exclamation"></i> <span data-i18n="sos_button">SOS — Emergency</span>
+        </button>
+
+        <!-- DYNAMIC ADS SLIDER -->
+        <div class="ads-slider-container" id="adsSlider">
+            <div class="slide-item active">
+                <h4><i class="fa-solid fa-bullhorn"></i> Society Maintenance Notice</h4>
+                <p>Please pay your quarterly society maintenance dues before 10th of this month to avoid late fees.</p>
+            </div>
+            <div class="slide-item">
+                <h4><i class="fa-solid fa-calendar-days"></i> Annual General Meeting</h4>
+                <p>AGM is scheduled this Sunday at 10:00 AM in the society clubhouse. All members are requested to join.</p>
+            </div>
+            <div class="slide-item">
+                <h4><i class="fa-solid fa-handshake"></i> Local Business Promotion</h4>
+                <p>Advertise your home services or local business here. Contact society office for sponsorship details.</p>
+            </div>
+        </div>
+
+        <!-- UNIVERSAL SEARCH WITH LIVE RESULTS DROPDOWN -->
+        <div class="search-box">
+            <i class="fa-solid fa-magnifying-glass search-icon"></i>
+            <input type="text" id="searchInput" data-i18n-placeholder="search_placeholder" placeholder="Search member, security, vendor, committee..." onkeyup="filterSearch(this.value)">
+            <div class="search-results-dropdown" id="searchResultsDropdown">
+                <!-- Dynamically populated via JavaScript -->
+            </div>
+        </div>
+
+        <!-- QUICK MENU GRID -->
+        <div class="menu-grid">
+            <a href="member.html" class="menu-item">
+                <div class="menu-icon"><i class="fa-solid fa-users"></i></div>
+                <span data-i18n="menu_members">Members</span>
+            </a>
+            <a href="visitor.html" class="menu-item">
+                <div class="menu-icon"><i class="fa-solid fa-id-card-clip"></i></div>
+                <span data-i18n="menu_visitors">Visitors</span>
+            </a>
+            <a href="vehicle.html" class="menu-item">
+                <div class="menu-icon"><i class="fa-solid fa-car"></i></div>
+                <span data-i18n="menu_vehicles">Vehicles</span>
+            </a>
+            <a href="bill.html" class="menu-item">
+                <div class="menu-icon"><i class="fa-solid fa-file-invoice-dollar"></i></div>
+                <span data-i18n="menu_bills">Bills</span>
+            </a>
+            <a href="complaint.html" class="menu-item">
+                <div class="menu-icon"><i class="fa-solid fa-screwdriver-wrench"></i></div>
+                <span data-i18n="menu_complaints">Complaints</span>
+            </a>
+            <a href="notification.html" class="menu-item">
+                <div class="menu-icon"><i class="fa-solid fa-bell"></i></div>
+                <span data-i18n="menu_notices">Notices</span>
+            </a>
+            <a href="forum.html" class="menu-item">
+                <div class="menu-icon"><i class="fa-solid fa-comments"></i></div>
+                <span data-i18n="menu_forum">Forum</span>
+            </a>
+            <a href="wings.html" class="menu-item">
+                <div class="menu-icon"><i class="fa-solid fa-building"></i></div>
+                <span data-i18n="menu_wings">Wings/Block</span>
+            </a>
+            <a href="event.html" class="menu-item">
+                <div class="menu-icon"><i class="fa-solid fa-calendar-days"></i></div>
+                <span data-i18n="menu_events">Events</span>
+            </a>
+            <a href="message.html" class="menu-item">
+                <div class="menu-icon"><i class="fa-solid fa-comments"></i></div>
+                <span data-i18n="menu_messages">Messages</span>
+            </a>
+            <a href="profile.html" class="menu-item">
+                <div class="menu-icon"><i class="fa-solid fa-user"></i></div>
+                <span data-i18n="menu_profile">Profile</span>
+            </a>
+        </div>
+
+        <!-- SECURITY GUARDS (COLLAPSIBLE) -->
+        <div class="collapsible-card">
+            <div class="collapsible-header" onclick="toggleCollapse(this)">
+                <h4><i class="fa-solid fa-shield-halved"></i> Gate Security Guards</h4>
+                <i class="fa-solid fa-chevron-down"></i>
+            </div>
+            <div class="collapsible-content">
+                <div class="section-list">
+                    <div class="section-item">
+                        <div class="item-info">
+                            <h5>Main Gate Security Desk</h5>
+                            <p>Guard: Shankarbhai</p>
+                        </div>
+                        <a href="tel:07923200111" class="call-icon-btn"><i class="fa-solid fa-phone"></i></a>
+                    </div>
+                    <div class="section-item">
+                        <div class="item-info">
+                            <h5>Parking Gate Guard</h5>
+                            <p>Guard: Ramsingh</p>
+                        </div>
+                        <a href="tel:07923200222" class="call-icon-btn"><i class="fa-solid fa-phone"></i></a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- EV CHARGING POINTS (COLLAPSIBLE) -->
+        <div class="collapsible-card">
+            <div class="collapsible-header" onclick="toggleCollapse(this)">
+                <h4><i class="fa-solid fa-charging-station"></i> EV Charging Points</h4>
+                <i class="fa-solid fa-chevron-down"></i>
+            </div>
+            <div class="collapsible-content">
+                <div class="section-list">
+                    <div class="section-item">
+                        <div class="item-info">
+                            <h5>Station 1 (Near Clubhouse)</h5>
+                            <p>Type: Fast DC | Status: Available</p>
+                        </div>
+                        <a href="tel:9825000111" class="call-icon-btn"><i class="fa-solid fa-phone"></i></a>
+                    </div>
+                    <div class="section-item">
+                        <div class="item-info">
+                            <h5>Station 2 (Visitor Parking)</h5>
+                            <p>Type: AC Normal | Status: Occupied</p>
+                        </div>
+                        <a href="tel:9825000222" class="call-icon-btn"><i class="fa-solid fa-phone"></i></a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SERVICES & VENDORS (COLLAPSIBLE) -->
+        <div class="collapsible-card">
+            <div class="collapsible-header" onclick="toggleCollapse(this)">
+                <h4><i class="fa-solid fa-toolbox"></i> Services & Vendors</h4>
+                <i class="fa-solid fa-chevron-down"></i>
+            </div>
+            <div class="collapsible-content">
+                <div class="section-list">
+                    <div class="section-item">
+                        <div class="item-info">
+                            <h5>Society Electrician</h5>
+                            <p>Name: Kantibhai</p>
+                        </div>
+                        <a href="tel:9825111222" class="call-icon-btn"><i class="fa-solid fa-phone"></i></a>
+                    </div>
+                    <div class="section-item">
+                        <div class="item-info">
+                            <h5>Plumber Service</h5>
+                            <p>Name: Jagdishbhai</p>
+                        </div>
+                        <a href="tel:9825333444" class="call-icon-btn"><i class="fa-solid fa-phone"></i></a>
+                    </div>
+                    <div class="section-item">
+                        <div class="item-info">
+                            <h5>Housekeeping Supervisor</h5>
+                            <p>Name: Mahendrabhai</p>
+                        </div>
+                        <a href="tel:9825555666" class="call-icon-btn"><i class="fa-solid fa-phone"></i></a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- EMERGENCY CONTACTS (COLLAPSIBLE) -->
+        <div class="collapsible-card">
+            <div class="collapsible-header emergency-header" onclick="toggleCollapse(this)">
+                <h4><i class="fa-solid fa-triangle-exclamation"></i> Emergency Contacts</h4>
+                <i class="fa-solid fa-chevron-down"></i>
+            </div>
+            <div class="collapsible-content">
+                <div class="emergency-grid">
+                    <a href="tel:108" class="emergency-btn"><i class="fa-solid fa-truck-medical"></i> Ambulance</a>
+                    <a href="tel:100" class="emergency-btn"><i class="fa-solid fa-shield-halved"></i> Police</a>
+                    <a href="tel:101" class="emergency-btn"><i class="fa-solid fa-fire-extinguisher"></i> Fire Station</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- NEARBY PLACES (COLLAPSIBLE) -->
+        <div class="collapsible-card">
+            <div class="collapsible-header" onclick="toggleCollapse(this)">
+                <h4><i class="fa-solid fa-location-dot"></i> Nearby Places</h4>
+                <i class="fa-solid fa-chevron-down"></i>
+            </div>
+            <div class="collapsible-content">
+                <div class="nearby-list">
+                    <div class="nearby-card" onclick="openNearbyModal('hospital')">
+                        <i class="fa-solid fa-hospital"></i>
+                        <h6>Hospitals</h6>
+                        <p>View List</p>
+                    </div>
+                    <div class="nearby-card" onclick="openNearbyModal('school')">
+                        <i class="fa-solid fa-school"></i>
+                        <h6>Schools</h6>
+                        <p>View List</p>
+                    </div>
+                    <div class="nearby-card" onclick="openNearbyModal('temple')">
+                        <i class="fa-solid fa-place-of-worship"></i>
+                        <h6>Temples</h6>
+                        <p>View List</p>
+                    </div>
+                    <div class="nearby-card" onclick="openNearbyModal('police')">
+                        <i class="fa-solid fa-building-shield"></i>
+                        <h6>Police Stn</h6>
+                        <p>View List</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- SOCIETY COMMITTEE (COLLAPSIBLE) -->
+        <div class="collapsible-card">
+            <div class="collapsible-header" onclick="toggleCollapse(this)">
+                <h4><i class="fa-solid fa-user-tie"></i> Society Committee</h4>
+                <i class="fa-solid fa-chevron-down"></i>
+            </div>
+            <div class="collapsible-content">
+                <div class="section-list">
+                    <div class="section-item">
+                        <div class="item-info">
+                            <h5>Rameshbhai Patel</h5>
+                            <p>Society Chairman</p>
+                        </div>
+                        <a href="tel:9876543210" class="call-icon-btn"><i class="fa-solid fa-phone"></i></a>
+                    </div>
+                    <div class="section-item">
+                        <div class="item-info">
+                            <h5>Jayeshkumar Patel</h5>
+                            <p>Treasurer</p>
+                        </div>
+                        <a href="tel:9876543211" class="call-icon-btn"><i class="fa-solid fa-phone"></i></a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- SOS CONFIRM / STATUS MODAL -->
+    <div class="modal-overlay" id="sosModal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="sosModalTitle"><i class="fa-solid fa-triangle-exclamation" style="color:#dc2626;"></i> <span data-i18n="sos_confirm_title">Raise SOS Alert?</span></h3>
+                <button class="close-modal" onclick="document.getElementById('sosModal').classList.remove('active')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="sosModalBody">
+                <p style="font-size:13px;color:#334155;margin-bottom:16px;" data-i18n="sos_confirm_body">This will immediately alert all guards and the committee with your unit number. Use only in a real emergency.</p>
+                <button id="sosConfirmBtn" data-i18n="sos_confirm_action" style="width:100%;background:#dc2626;color:#fff;border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:16px;">Yes, Alert Now</button>
+                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
+                    <a href="tel:112" style="text-align:center;padding:8px 4px;border:1px solid #fca5a5;border-radius:8px;color:#991b1b;font-size:11px;font-weight:700;text-decoration:none;">112</a>
+                    <a href="tel:108" style="text-align:center;padding:8px 4px;border:1px solid #fca5a5;border-radius:8px;color:#991b1b;font-size:11px;font-weight:700;text-decoration:none;">108</a>
+                    <a href="tel:100" style="text-align:center;padding:8px 4px;border:1px solid #fca5a5;border-radius:8px;color:#991b1b;font-size:11px;font-weight:700;text-decoration:none;">100</a>
+                    <a href="tel:101" style="text-align:center;padding:8px 4px;border:1px solid #fca5a5;border-radius:8px;color:#991b1b;font-size:11px;font-weight:700;text-decoration:none;">101</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- POPUP MODAL FOR NEARBY PLACES -->
+    <div class="modal-overlay" id="nearbyModal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="modalTitle"><i class="fa-solid fa-location-dot"></i> Details</h3>
+                <button class="close-modal" onclick="closeNearbyModal()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div id="modalBodyContent">
+                <!-- Dynamically populated via JS -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Master Search Database containing all dashboard sections/items
+        const searchDatabase = [
+            // Security
+            { title: "Main Gate Security Desk", sub: "Guard: Shankarbhai", category: "Security", phone: "07923200111" },
+            { title: "Parking Gate Guard", sub: "Guard: Ramsingh", category: "Security", phone: "07923200222" },
+            // EV Charging
+            { title: "EV Station 1 (Clubhouse)", sub: "Type: Fast DC | Available", category: "EV Charging", phone: "9825000111" },
+            { title: "EV Station 2 (Visitor Parking)", sub: "Type: AC Normal | Occupied", category: "EV Charging", phone: "9825000222" },
+            // Services & Vendors
+            { title: "Society Electrician - Kantibhai", sub: "Electrical Maintenance", category: "Services", phone: "9825111222" },
+            { title: "Plumber Service - Jagdishbhai", sub: "Plumbing Maintenance", category: "Services", phone: "9825333444" },
+            { title: "Housekeeping Supervisor - Mahendrabhai", sub: "Cleaning & Maintenance", category: "Services", phone: "9825555666" },
+            // Committee
+            { title: "Rameshbhai Patel", sub: "Society Chairman", category: "Committee", phone: "9876543210" },
+            { title: "Jayeshkumar Patel", sub: "Treasurer", category: "Committee", phone: "9876543211" },
+            // Emergency
+            { title: "Ambulance", sub: "Medical Emergency", category: "Emergency", phone: "108" },
+            { title: "Police Station", sub: "Police Emergency", category: "Emergency", phone: "100" },
+            { title: "Fire Station", sub: "Fire Emergency", category: "Emergency", phone: "101" }
+        ];
+
+        // Live Search Filter Logic
+        function filterSearch(query) {
+            const dropdown = document.getElementById('searchResultsDropdown');
+            const trimmedQuery = query.trim().toLowerCase();
+
+            if (trimmedQuery === '') {
+                dropdown.style.display = 'none';
+                dropdown.innerHTML = '';
+                return;
+            }
+
+            // Filter items matching query
+            const matchedItems = searchDatabase.filter(item => 
+                item.title.toLowerCase().includes(trimmedQuery) || 
+                item.sub.toLowerCase().includes(trimmedQuery) ||
+                item.category.toLowerCase().includes(trimmedQuery)
+            );
+
+            if (matchedItems.length === 0) {
+                dropdown.style.display = 'block';
+                dropdown.innerHTML = `<div style="padding: 12px; font-size: 11px; color: #64748b; text-align: center;">No results found</div>`;
+                return;
+            }
+
+            // Populate matching results
+            dropdown.style.display = 'block';
+            dropdown.innerHTML = matchedItems.map(item => `
+                <a href="tel:${item.phone}" class="search-result-item">
+                    <div class="search-result-info">
+                        <h6>${item.title}</h6>
+                        <p>${item.sub}</p>
+                    </div>
+                    <span class="search-result-tag">${item.category}</span>
+                </a>
+            `).join('');
+        }
+
+        // Dynamic Ads Slider Logic
+        let currentSlide = 0;
+        const slides = document.querySelectorAll('.slide-item');
+
+        function showNextSlide() {
+            slides[currentSlide].classList.remove('active');
+            currentSlide = (currentSlide + 1) % slides.length;
+            slides[currentSlide].classList.add('active');
+        }
+
+        setInterval(showNextSlide, 4000);
+
+        // Collapsible Accordion Logic
+        function toggleCollapse(headerElement) {
+            const card = headerElement.parentElement;
+            card.classList.toggle('active');
+        }
+
+        // Database for Nearby Places Popups
+        const nearbyData = {
+            hospital: {
+                title: "Nearby Hospitals",
+                icon: "fa-hospital",
+                items: [
+                    { name: "Lifeline General Hospital", sub: "1.2 km away | Open 24x7", contact: "07923234455", hasCall: true },
+                    { name: "Apex Children Hospital", sub: "2.0 km away", contact: "07923245566", hasCall: true },
+                    { name: "Civil Hospital", sub: "3.5 km away", contact: "07923256677", hasCall: true }
+                ]
+            },
+            school: {
+                title: "Nearby Schools",
+                icon: "fa-school",
+                items: [
+                    { name: "Sunrise High School", sub: "0.8 km away", contact: "07923211122", hasCall: true },
+                    { name: "Global Indian Public School", sub: "1.5 km away", contact: "07923222233", hasCall: true },
+                    { name: "St. Xavier's School", sub: "2.4 km away", contact: "07923233344", hasCall: true }
+                ]
+            },
+            temple: {
+                title: "Nearby Temples",
+                icon: "fa-place-of-worship",
+                items: [
+                    { name: "Shree Swaminarayan Temple", sub: "0.5 km away", actionText: "Daily", hasCall: false },
+                    { name: "Mahadev Mandir", sub: "1.0 km away", actionText: "Daily", hasCall: false },
+                    { name: "Amba Mata Temple", sub: "2.1 km away", actionText: "Daily", hasCall: false }
+                ]
+            },
+            police: {
+                title: "Nearby Police Stations",
+                icon: "fa-building-shield",
+                items: [
+                    { name: "Sector 21 Police Station", sub: "2.0 km away", contact: "100", hasCall: true },
+                    { name: "Traffic Police Chowky", sub: "1.8 km away", contact: "07923261111", hasCall: true }
+                ]
+            }
+        };
+
+        function openNearbyModal(category) {
+            const data = nearbyData[category];
+            if (!data) return;
+
+            document.getElementById('modalTitle').innerHTML = `<i class="fa-solid ${data.icon}"></i> ${data.title}`;
+            
+            const contentContainer = document.getElementById('modalBodyContent');
+            contentContainer.innerHTML = data.items.map(item => `
+                <div class="popup-list-item">
+                    <div class="popup-item-info">
+                        <h5>${item.name}</h5>
+                        <p>${item.sub}</p>
+                    </div>
+                    ${item.hasCall ? `<a href="tel:${item.contact}" class="call-icon-btn"><i class="fa-solid fa-phone"></i></a>` : `<span style="font-size: 11px; font-weight: 600; color: #64748b;">${item.actionText}</span>`}
+                </div>
+            `).join('');
+
+            document.getElementById('nearbyModal').classList.add('active');
+        }
+
+        function closeNearbyModal() {
+            document.getElementById('nearbyModal').classList.remove('active');
+        }
+    </script>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { requireActiveBuilding, logout } from "./js/auth.js";
+        import { initVisitAlerts } from "./js/visit-alerts.js";
+        import { initCallAlerts } from "./js/call-alerts.js";
+        import { isPushConfigured, isNotificationGranted, enableNotifications, notify } from "./js/push.js";
+        import { showToast, dbErrorMessage } from "./js/utils.js";
+        import { initI18n } from "./js/i18n.js";
+
+        document.getElementById("logoutBtn").addEventListener("click", logout);
+
+        let myBuildingId = null;
+        let myUnit = null;
+
+        document.getElementById("sosBtn").addEventListener("click", () => {
+            document.getElementById("sosModal").classList.add("active");
+        });
+
+        document.getElementById("sosConfirmBtn").addEventListener("click", async () => {
+            if (!myUnit) { showToast("No unit linked to your account — cannot raise an SOS.", "error"); return; }
+            const { data: { user } } = await supabase.auth.getUser();
+            const { data: alert, error } = await supabase.from("sos_alerts").insert({
+                building_id: myBuildingId, unit_id: myUnit.id, raised_by: user.id
+            }).select("id").single();
+            if (error) { showToast(dbErrorMessage(error), "error"); return; }
+
+            notify("sos_alert", alert.id);
+
+            document.getElementById("sosModalBody").innerHTML = `
+                <div style="text-align:center;padding:10px 0;">
+                    <i class="fa-solid fa-circle-check" style="font-size:36px;color:#16a34a;"></i>
+                    <p style="margin-top:10px;font-size:13px;color:#334155;">Guards and the committee have been alerted with your unit number.</p>
+                </div>
+            `;
+        });
+
+        document.getElementById("enableNotifyBtn").addEventListener("click", async () => {
+            const ok = await enableNotifications();
+            if (ok) document.getElementById("notifyBanner").style.display = "none";
+        });
+
+        async function init() {
+            await initI18n();
+            const ctx = await requireActiveBuilding();
+            if (!ctx) return;
+            myBuildingId = ctx.buildingId;
+            const { data } = await supabase.from("buildings").select("name").eq("id", ctx.buildingId).single();
+            if (data) document.getElementById("buildingName").textContent = data.name;
+
+            const { data: { user } } = await supabase.auth.getUser();
+            const { data: unitRow } = await supabase
+                .from("unit_members")
+                .select("units:unit_id (id, label, number)")
+                .eq("profile_id", user.id)
+                .order("is_primary", { ascending: false })
+                .limit(1)
+                .maybeSingle();
+            myUnit = unitRow?.units || null;
+
+            // Foreground-only ringing alert when a visitor arrives for this resident's
+            // unit — this always works. Push (below) adds ringing-while-app-is-closed
+            // on top of it, once Firebase is configured.
+            initVisitAlerts();
+            initCallAlerts();
+
+            if (isPushConfigured() && !isNotificationGranted()) {
+                document.getElementById("notifyBanner").style.display = "flex";
+            }
+        }
+
+        init();
+    </script>
+
+</body>
+</html>

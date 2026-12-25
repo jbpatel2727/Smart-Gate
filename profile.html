@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Profile</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/shared.css">
+
+    <style>
+        .user-card { padding: 18px; margin-bottom: 16px; cursor: pointer; }
+        .user-card-top { display: flex; gap: 14px; align-items: center; padding-bottom: 14px; border-bottom: 1px dashed var(--color-border); }
+        .user-details h3 { font-size: 17px; font-weight: 700; }
+        .contact-item { font-size: 12px; color: var(--color-text-muted); margin-top: 3px; }
+        .address-item { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; font-size: 13px; }
+        .maintenance-card { padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
+        .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .section-header h4 { font-size: 15px; font-weight: 700; }
+        .add-link { color: var(--color-primary); font-size: 13px; font-weight: 600; background: none; border: none; cursor: pointer; }
+        .three-col-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 22px; }
+        .person-card { padding: 10px 6px; text-align: center; cursor: pointer; }
+        .person-card h5 { font-size: 12px; font-weight: 600; }
+        .person-card p { font-size: 10px; color: #94a3b8; margin-top: 2px; }
+        .manage-link-card { padding: 14px; text-align: center; margin-bottom: 22px; text-decoration: none; display: block; color: var(--color-primary); font-size: 12px; font-weight: 600; }
+    </style>
+</head>
+<body>
+
+    <div class="app-shell">
+        <div class="header">
+            <a href="society.html" class="back-btn"><i class="fa-solid fa-arrow-left"></i></a>
+            <h2>My Profile</h2>
+        </div>
+
+        <div class="card user-card" id="userCard">
+            <div class="user-card-top">
+                <div id="userAvatarSlot"></div>
+                <div class="user-details">
+                    <h3 id="displayName">Loading...</h3>
+                    <div class="contact-item"><i class="fa-solid fa-phone"></i> <span id="displayPhone"></span></div>
+                    <div class="contact-item"><i class="fa-regular fa-envelope"></i> <span id="displayEmail">Tap to add email</span></div>
+                </div>
+            </div>
+            <div class="address-item">
+                <div><i class="fa-solid fa-city"></i> <span id="displayAddress">No unit linked</span></div>
+                <span class="badge badge-info" id="occupancyBadge">self_occupied</span>
+            </div>
+            <a href="rental.html" class="add-link" id="rentalLink" style="display:none;margin-top:8px;"><i class="fa-solid fa-user-gear"></i> Manage Tenant Details</a>
+        </div>
+
+        <div class="card maintenance-card">
+            <div>
+                <p style="font-size:12px;color:var(--color-text-muted);">Maintenance Due</p>
+                <h3 style="font-size:18px;font-weight:700;" id="dueAmount">₹0</h3>
+            </div>
+            <button class="btn btn-primary" style="width:auto;padding:10px 20px;" onclick="location.href='bill.html'">Pay Now</button>
+        </div>
+
+        <div class="section-header"><h4>My Family</h4><button class="add-link" id="addFamilyBtn">+ Add</button></div>
+        <div class="three-col-grid" id="familyGrid"></div>
+
+        <div class="section-header"><h4>My Daily Help</h4></div>
+        <div id="helpList" style="margin-bottom:10px;"></div>
+        <a href="wings.html" class="card manage-link-card">Manage daily help in Wings / Units →</a>
+
+        <div class="section-header"><h4>My Vehicles</h4></div>
+        <div id="vehicleList" style="margin-bottom:10px;"></div>
+        <a href="vehicle.html" class="card manage-link-card">Manage vehicles →</a>
+
+        <div class="section-header"><h4>My Pets</h4><button class="add-link" id="addPetBtn">+ Add</button></div>
+        <div class="three-col-grid" id="petGrid"></div>
+    </div>
+
+    <!-- Edit profile modal -->
+    <div class="modal-overlay" id="editProfileModal">
+        <div class="modal-content">
+            <div class="modal-header"><h3>Edit Profile</h3><button class="close-btn" onclick="document.getElementById('editProfileModal').classList.remove('active')"><i class="fa-solid fa-xmark"></i></button></div>
+            <div class="form-group"><label>Full Name</label><input type="text" id="editName"></div>
+            <div class="form-group"><label>Email</label><input type="email" id="editEmail"></div>
+            <div class="form-group"><label>Occupancy Status</label>
+                <select id="editOccupancy">
+                    <option value="self_occupied">Self Occupied</option>
+                    <option value="rented">Rented</option>
+                    <option value="vacant">Vacant</option>
+                </select>
+            </div>
+            <div class="form-group" style="display:flex;align-items:center;justify-content:space-between;">
+                <label style="margin:0;">Share my number in Society Directory</label>
+                <input type="checkbox" id="editSharePhone" style="width:auto;">
+            </div>
+            <button class="btn btn-primary" id="saveProfileBtn">Save</button>
+        </div>
+    </div>
+
+    <!-- Family modal -->
+    <div class="modal-overlay" id="familyModal">
+        <div class="modal-content">
+            <div class="modal-header"><h3 id="familyModalTitle">Add Family Member</h3><button class="close-btn" onclick="document.getElementById('familyModal').classList.remove('active')"><i class="fa-solid fa-xmark"></i></button></div>
+            <div class="form-group"><label>Name</label><input type="text" id="familyName" required></div>
+            <div class="form-group"><label>Relation</label><input type="text" id="familyRelation" placeholder="e.g. Wife, Son"></div>
+            <div class="form-group"><label>Phone (optional)</label><input type="tel" id="familyPhone" maxlength="10"></div>
+            <div style="display:flex;gap:8px;">
+                <button class="btn btn-primary" id="saveFamilyBtn">Save</button>
+                <button class="btn btn-reject" id="deleteFamilyBtn" style="display:none;">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pet modal -->
+    <div class="modal-overlay" id="petModal">
+        <div class="modal-content">
+            <div class="modal-header"><h3 id="petModalTitle">Add Pet</h3><button class="close-btn" onclick="document.getElementById('petModal').classList.remove('active')"><i class="fa-solid fa-xmark"></i></button></div>
+            <div class="form-group"><label>Name</label><input type="text" id="petName" required></div>
+            <div class="form-group"><label>Species</label><input type="text" id="petSpecies" placeholder="Dog, Cat..."></div>
+            <div class="form-group"><label>Breed (optional)</label><input type="text" id="petBreed"></div>
+            <div style="display:flex;gap:8px;">
+                <button class="btn btn-primary" id="savePetBtn">Save</button>
+                <button class="btn btn-reject" id="deletePetBtn" style="display:none;">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/config.js"></script>
+    <script type="module">
+        import { supabase } from "./js/supabase-client.js";
+        import { requireActiveBuilding } from "./js/auth.js";
+        import { escapeHtml, initialsAvatarHtml, telLink, showToast } from "./js/utils.js";
+
+        let myId = null;
+        let myUnit = null;
+        let profile = null;
+        let editingFamilyId = null;
+        let editingPetId = null;
+
+        async function loadProfile() {
+            const { data } = await supabase.from("profiles").select("*").eq("id", myId).single();
+            profile = data;
+            document.getElementById("displayName").textContent = profile.full_name || "Unnamed";
+            document.getElementById("displayPhone").textContent = profile.phone || "";
+            document.getElementById("displayEmail").textContent = profile.email || "Tap to add email";
+            document.getElementById("userAvatarSlot").innerHTML = initialsAvatarHtml(profile.full_name, 64);
+        }
+
+        async function loadUnit() {
+            const { data } = await supabase
+                .from("unit_members")
+                .select("units:unit_id (id, label, number, occupancy_status, blocks:block_id (name))")
+                .eq("profile_id", myId)
+                .order("is_primary", { ascending: false })
+                .limit(1)
+                .maybeSingle();
+            myUnit = data?.units || null;
+
+            if (myUnit) {
+                document.getElementById("displayAddress").textContent = `${myUnit.blocks?.name || ""} · ${myUnit.label || myUnit.number}`;
+                document.getElementById("occupancyBadge").textContent = myUnit.occupancy_status;
+                document.getElementById("rentalLink").style.display = myUnit.occupancy_status === "rented" ? "inline-flex" : "none";
+            }
+        }
+
+        document.getElementById("userCard").addEventListener("click", (e) => {
+            if (e.target.closest("#rentalLink")) return;
+            document.getElementById("editName").value = profile.full_name || "";
+            document.getElementById("editEmail").value = profile.email || "";
+            document.getElementById("editOccupancy").value = myUnit?.occupancy_status || "self_occupied";
+            document.getElementById("editSharePhone").checked = !!profile.share_phone;
+            document.getElementById("editProfileModal").classList.add("active");
+        });
+
+        document.getElementById("saveProfileBtn").addEventListener("click", async () => {
+            await supabase.from("profiles").update({
+                full_name: document.getElementById("editName").value,
+                email: document.getElementById("editEmail").value || null,
+                share_phone: document.getElementById("editSharePhone").checked
+            }).eq("id", myId);
+
+            if (myUnit) {
+                await supabase.from("units").update({ occupancy_status: document.getElementById("editOccupancy").value }).eq("id", myUnit.id);
+            }
+
+            document.getElementById("editProfileModal").classList.remove("active");
+            showToast("Profile updated.", "success");
+            await loadProfile();
+            await loadUnit();
+        });
+
+        async function loadDueAmount() {
+            if (!myUnit) return;
+            const { data } = await supabase.from("bills").select("amount").eq("unit_id", myUnit.id).eq("status", "unpaid");
+            const total = (data ?? []).reduce((s, b) => s + Number(b.amount), 0);
+            document.getElementById("dueAmount").textContent = `₹${total}`;
+        }
+
+        // ---------- Family ----------
+        async function loadFamily() {
+            const container = document.getElementById("familyGrid");
+            if (!myUnit) { container.innerHTML = ""; return; }
+            const { data } = await supabase.from("family_members").select("*").eq("unit_id", myUnit.id).order("created_at");
+            container.innerHTML = (data ?? []).map((f) => `
+                <div class="card person-card" data-id="${f.id}">
+                    ${initialsAvatarHtml(f.name, 48)}
+                    <h5>${escapeHtml(f.name)}</h5><p>${escapeHtml(f.relation || "")}</p>
+                </div>
+            `).join("") || `<p class="occupant-empty" style="grid-column:span 3;">No family members added.</p>`;
+        }
+
+        document.getElementById("addFamilyBtn").addEventListener("click", () => {
+            editingFamilyId = null;
+            document.getElementById("familyModalTitle").textContent = "Add Family Member";
+            document.getElementById("familyName").value = "";
+            document.getElementById("familyRelation").value = "";
+            document.getElementById("familyPhone").value = "";
+            document.getElementById("deleteFamilyBtn").style.display = "none";
+            document.getElementById("familyModal").classList.add("active");
+        });
+
+        document.getElementById("familyGrid").addEventListener("click", async (e) => {
+            const card = e.target.closest(".person-card");
+            if (!card) return;
+            const { data: f } = await supabase.from("family_members").select("*").eq("id", card.dataset.id).single();
+            editingFamilyId = f.id;
+            document.getElementById("familyModalTitle").textContent = "Edit Family Member";
+            document.getElementById("familyName").value = f.name;
+            document.getElementById("familyRelation").value = f.relation || "";
+            document.getElementById("familyPhone").value = (f.phone || "").replace("+91", "");
+            document.getElementById("deleteFamilyBtn").style.display = "block";
+            document.getElementById("familyModal").classList.add("active");
+        });
+
+        document.getElementById("saveFamilyBtn").addEventListener("click", async () => {
+            if (!myUnit) { showToast("No unit linked to your account.", "error"); return; }
+            const name = document.getElementById("familyName").value.trim();
+            if (!name) { showToast("Enter a name.", "error"); return; }
+            const digits = document.getElementById("familyPhone").value.replace(/\D/g, "");
+            const payload = { name, relation: document.getElementById("familyRelation").value || null, phone: digits.length === 10 ? `+91${digits}` : null };
+
+            const { error } = editingFamilyId
+                ? await supabase.from("family_members").update(payload).eq("id", editingFamilyId)
+                : await supabase.from("family_members").insert({ ...payload, unit_id: myUnit.id, created_by: myId });
+
+            if (error) { showToast(error.message, "error"); return; }
+            document.getElementById("familyModal").classList.remove("active");
+            showToast("Saved.", "success");
+            loadFamily();
+        });
+
+        document.getElementById("deleteFamilyBtn").addEventListener("click", async () => {
+            await supabase.from("family_members").delete().eq("id", editingFamilyId);
+            document.getElementById("familyModal").classList.remove("active");
+            showToast("Removed.", "success");
+            loadFamily();
+        });
+
+        // ---------- Pets ----------
+        async function loadPets() {
+            const container = document.getElementById("petGrid");
+            if (!myUnit) { container.innerHTML = ""; return; }
+            const { data } = await supabase.from("pets").select("*").eq("unit_id", myUnit.id).order("created_at");
+            container.innerHTML = (data ?? []).map((p) => `
+                <div class="card person-card" data-id="${p.id}">
+                    ${initialsAvatarHtml(p.name, 48)}
+                    <h5>${escapeHtml(p.name)}</h5><p>${escapeHtml(p.species || "")}</p>
+                </div>
+            `).join("") || `<p class="occupant-empty" style="grid-column:span 3;">No pets added.</p>`;
+        }
+
+        document.getElementById("addPetBtn").addEventListener("click", () => {
+            editingPetId = null;
+            document.getElementById("petModalTitle").textContent = "Add Pet";
+            document.getElementById("petName").value = "";
+            document.getElementById("petSpecies").value = "";
+            document.getElementById("petBreed").value = "";
+            document.getElementById("deletePetBtn").style.display = "none";
+            document.getElementById("petModal").classList.add("active");
+        });
+
+        document.getElementById("petGrid").addEventListener("click", async (e) => {
+            const card = e.target.closest(".person-card");
+            if (!card) return;
+            const { data: p } = await supabase.from("pets").select("*").eq("id", card.dataset.id).single();
+            editingPetId = p.id;
+            document.getElementById("petModalTitle").textContent = "Edit Pet";
+            document.getElementById("petName").value = p.name;
+            document.getElementById("petSpecies").value = p.species || "";
+            document.getElementById("petBreed").value = p.breed || "";
+            document.getElementById("deletePetBtn").style.display = "block";
+            document.getElementById("petModal").classList.add("active");
+        });
+
+        document.getElementById("savePetBtn").addEventListener("click", async () => {
+            if (!myUnit) { showToast("No unit linked to your account.", "error"); return; }
+            const name = document.getElementById("petName").value.trim();
+            if (!name) { showToast("Enter a name.", "error"); return; }
+            const payload = { name, species: document.getElementById("petSpecies").value || null, breed: document.getElementById("petBreed").value || null };
+
+            const { error } = editingPetId
+                ? await supabase.from("pets").update(payload).eq("id", editingPetId)
+                : await supabase.from("pets").insert({ ...payload, unit_id: myUnit.id, created_by: myId });
+
+            if (error) { showToast(error.message, "error"); return; }
+            document.getElementById("petModal").classList.remove("active");
+            showToast("Saved.", "success");
+            loadPets();
+        });
+
+        document.getElementById("deletePetBtn").addEventListener("click", async () => {
+            await supabase.from("pets").delete().eq("id", editingPetId);
+            document.getElementById("petModal").classList.remove("active");
+            showToast("Removed.", "success");
+            loadPets();
+        });
+
+        // ---------- Read-only: daily help + vehicles ----------
+        async function loadHelpAndVehicles() {
+            if (!myUnit) return;
+            const [{ data: help }, { data: vehicles }] = await Promise.all([
+                supabase.from("daily_help").select("*").eq("unit_id", myUnit.id),
+                supabase.from("vehicles").select("*").eq("unit_id", myUnit.id)
+            ]);
+
+            document.getElementById("helpList").innerHTML = (help ?? []).map((h) => `
+                <div class="card" style="padding:10px 14px;margin-bottom:6px;font-size:12px;display:flex;justify-content:space-between;">
+                    <span>${escapeHtml(h.name)} &middot; ${escapeHtml(h.role || "")}</span>
+                    <span class="badge badge-${h.status === "active" ? "success" : "danger"}">${escapeHtml(h.status)}</span>
+                </div>
+            `).join("") || `<p class="occupant-empty">No daily help registered.</p>`;
+
+            document.getElementById("vehicleList").innerHTML = (vehicles ?? []).map((v) => `
+                <div class="card" style="padding:10px 14px;margin-bottom:6px;font-size:12px;">
+                    ${escapeHtml(v.model || v.vehicle_type)} &middot; ${escapeHtml(v.plate_number)}
+                </div>
+            `).join("") || `<p class="occupant-empty">No vehicles registered.</p>`;
+        }
+
+        async function init() {
+            const ctx = await requireActiveBuilding();
+            if (!ctx) return;
+            const { data: { user } } = await supabase.auth.getUser();
+            myId = user.id;
+
+            await loadProfile();
+            await loadUnit();
+            await Promise.all([loadDueAmount(), loadFamily(), loadPets(), loadHelpAndVehicles()]);
+        }
+
+        init();
+    </script>
+</body>
+</html>
