@@ -1,0 +1,13 @@
+-- Follow-up check requested by the user after 0020 (profiles privilege
+-- escalation fix): did restricting UPDATE on profiles to (full_name, email)
+-- accidentally also block preferred_language?
+--
+-- Checked: no page currently writes profiles.preferred_language at all —
+-- the i18n system (js/i18n.js) is purely localStorage-based, so nothing was
+-- functionally broken today. But the column is clearly meant to be a
+-- self-editable per-user preference (not a sensitive/privileged field like
+-- is_super_admin or phone, which correctly remain un-updatable by the user),
+-- and 0020's grant list excluding it was an unintended side effect of that
+-- fix, not a deliberate restriction. Added so it's available once/if a page
+-- is wired up to persist the language choice server-side.
+grant update (preferred_language) on public.profiles to authenticated;

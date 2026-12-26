@@ -1,0 +1,13 @@
+-- Recovery, same pattern as 0042: applied directly to smartgate-qa-test via
+-- the Supabase migration tool under the name "grant_share_phone_self_update"
+-- (version 20261220133844, between 0052 and 0053 in QA's real history) but
+-- never saved as a numbered file in this repo at the time -- found while
+-- building the repo-file <-> QA-record reconciliation table this round.
+--
+-- 0020 locked profiles' self-UPDATE down to column grants on (full_name,
+-- email) only, as the correct fix for the is_super_admin privilege-escalation
+-- bug. share_phone (added in 0050) is a resident-editable preference, same
+-- trust level as full_name -- it needs the same column grant, or the "share
+-- my number" toggle silently fails (confirmed at the time: a resident's own
+-- PATCH to set share_phone=true did not change the stored value).
+grant update (share_phone) on public.profiles to authenticated;

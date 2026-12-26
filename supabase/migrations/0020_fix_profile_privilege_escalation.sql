@@ -1,0 +1,22 @@
+-- CRITICAL bug found during QA (section 7: "a normal user tries to become
+-- admin or super admin") — the single most severe finding of the pass.
+-- profiles_update_self only checked (id = auth.uid()), with no WITH CHECK and
+-- no column restriction. RLS is row-level, not column-level, so that policy
+-- let ANY signed-in user set their OWN is_super_admin to true directly —
+-- instantly granting them read/write access to every building, every unit,
+-- every member, and the ability to create new buildings, completely
+-- nullifying the multi-tenant isolation model this entire schema is built on.
+-- Verified: reproduced (an ordinary tenant flips their own is_super_admin to
+-- true), fixed, reproduced again post-fix (same update now rejected),
+-- confirmed the profile fields the app actually lets a user self-edit
+-- (full_name, email — profile.html is the only place that writes to
+-- profiles, and only ever those two columns) still work.
+--
+-- Fix: Postgres RLS can't express "same row, but only these columns" — the
+-- correct primitive for that is a column-level GRANT. Revoke blanket UPDATE
+-- and grant it back only on the columns a user should ever be able to touch
+-- on their own profile. is_super_admin, phone, and id become un-updatable by
+-- anyone except the service role (used by handle_new_user() / admin tooling,
+-- which runs as superuser and isn't subject to column grants).
+revoke update on public.profiles from authenticated;
+grant update (full_name, email) on public.profiles to authenticated;
